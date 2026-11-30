@@ -53,32 +53,32 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-11-29** · build order: still 7/8 · no-op, another v1/v2 near-miss (caught before any commit)
+**2026-11-30** · build order: still 7/8 · no-op, v1/v2 near-miss (caught after a real run, before any commit)
 
-Bootstrap was v1 verbatim again (no step 0). Read the spec/plan/registry and, before catching
-itself, the full `evals/policy_synthesis/holdout/README.md` (a 414-byte placeholder with no
-schema data) against a bare `master` checkout — then built a duplicate build-order-step-1
-compiler (`compiler.py`, `baselines.py`, a hand-written `dev-a` baseline, 7 passing tests) before
-`git fetch origin routine/experiments` + `list_pull_requests` surfaced this branch 127 commits
-ahead with PR #6 open and steps 1–7 already done, including a far more complete
-`mujoco_compiler.py`. Discarded the duplicate before any `git add` and switched to this branch as
-the true base. Re-verified live rather than carry forward numbers: installed `mujoco`/`numpy`/
-`pydantic`/`python-dotenv` fresh and reran the suite — **97/97 `test_loop_research_*.py` pass**
-against HEAD `dd4ef06`.
+Bootstrap was v1 verbatim again (no step 0). Read the spec/plan against a bare `master` checkout,
+concluded step 1 was next, and this time went further than usual before catching itself: wrote a
+full compiler (`compiler.py`, `expr.py`, `trainer.py`, a frozen `dev-a` baseline, 9 passing tests)
+and actually ran it against real MuJoCo physics — G1 passed 1.0, a 6-generation CEM search showed
+real optimization signal (mean return -149.54→-133.56). Only then did `git fetch` +
+`git log origin/master..origin/routine/experiments` surface this branch 197 commits ahead with
+PR #6 open and steps 1–7 long done under a different, far more complete layout. Discarded
+everything (`git reset --hard` + `git clean -fd`; nothing had been `git add`ed) and switched to
+this branch as the true base. Re-verified live rather than carry forward numbers: reinstalled
+`mujoco`/`numpy`/`pydantic`/`python-dotenv`/`pyyaml` fresh and reran the suite — **97/97
+`test_loop_research_*.py` pass** against HEAD `3c27c1d`.
 
-Nothing else changed: trigger still bootstraps from v1 (**116 days** since v2 shipped,
+Nothing else changed: trigger still bootstraps from v1 (**117 days** since v2 shipped,
 agent-unfixable, not re-attempted — already settled 2026-11-21/-22); PR #6 unchanged in substance
-(draft, `mergeable_state: clean`, 69 comments, zero human reviews, **open 118 days**); step 8
-still externally blocked (`evals/policy_synthesis/holdout/` still only its placeholder
-`README.md`); `experiments/queue/2026-11-09.yaml` still unexecuted (**20 days**);
+(draft, `mergeable_state: clean`, 128 commits, 69 comments, zero human reviews, **open 120 days**);
+step 8 still externally blocked (`evals/policy_synthesis/holdout/` holds only its placeholder
+`README.md`, not read today); `experiments/queue/2026-11-09.yaml` still unexecuted (**21 days**);
 `loop-research.yml` still only 2 Actions runs total, none since 2026-11-09; `OPENAI_API_KEY`
 still unset. The hourly "PR #6 check-in" watcher is alive and current; its notification criteria
 weren't met today, so none was sent, and no new PR comment either.
 
-No gate/τ/rubric touched; no holdout *schema* content exists to read (only its own warning
-placeholder, read in full before this firing caught itself — same category as 2026-11-28's row);
-`.runs/` history untouched; no Compose service added; no new experiment queued. Full detail in
-today's [registry row](routines/registry.md).
+No gate/τ/rubric touched; no `holdout-*` schema content read today; `.runs/` history untouched
+(today's own throwaway run was deleted before any commit); no Compose service added; no new
+experiment queued. Full detail in today's [registry row](routines/registry.md).
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
