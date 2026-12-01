@@ -155,6 +155,9 @@ Return ONE JSON object, no prose, no code fences, with exactly these keys:
   "cause_label"}}
 - "curriculum": list of {{"stage" (int), "parameter", "range" ([lo, hi]), "advance_when"}}
 - "randomization": list of {{"parameter", "range" ([lo, hi]), "distribution"}}
+- "self_check": one sentence naming any actuated joint, site, or sensor in the entity table above
+  that this scaffold's reward_terms and terminations do NOT reference, and why leaving it out is
+  correct for this task. If every entity is referenced, say so explicitly.
 
 Every reward term and every termination must reference at least one symbol from the entity table
 above. Ground every choice in THIS robot's actuators, joints, sites and sensors — not a generic

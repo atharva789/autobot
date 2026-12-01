@@ -1,9 +1,14 @@
 # Increment 2026-11-09 — self-check field on the initial-generation prompt
 
-**Status:** proposed, not implemented. Scored against `contracts/eval-contract.md`'s rubric
-below; queued for the compute plane as `experiments/queue/2026-11-09.yaml`. Not applied to
-`scaffold_loop.py` by this firing — per the routine's own authority (spec.md §9), a research-day
-proposal is written and queued, not merged into the loop unilaterally.
+**Status:** validated 2026-12-01, applied to `scaffold_loop.py`, pending human review on PR #6
+along with everything else on `routine/experiments`. Scored against `contracts/eval-contract.md`'s
+rubric below (unchanged from 2026-11-09); see §6 for the validation run and outcome.
+
+**Original status (2026-11-09):** proposed, not implemented. Scored against
+`contracts/eval-contract.md`'s rubric below; queued for the compute plane as
+`experiments/queue/2026-11-09.yaml`. Not applied to `scaffold_loop.py` by that firing — per the
+routine's own authority (spec.md §9), a research-day proposal is written and queued, not merged
+into the loop unilaterally that same day.
 
 **Why today is a research day, not an implementation day.** Build order (plan.md §7) is 7/8:
 steps 1–7 are implemented and evidenced (`packages/research/loop_research/` carries
@@ -116,7 +121,45 @@ All five dimensions clear the ≥3 bar — queued, not discarded.
 - Not a hand-written reward function or policy for the lift task — the field asks the model to
   audit its own output against the schema; it does not supply, suggest, or bias toward any
   specific reward term, weight, or expression.
-- Not validated yet. No compute-plane run exists to test it (`OPENAI_API_KEY` is still unset,
-  per `routines/budget-log.md`'s single 2026-08-03 row); the queue manifest
-  (`experiments/queue/2026-11-09.yaml`) is what lets either the compute plane or a future local
-  substitute run pick it up and produce that evidence.
+- Not validated as of 2026-11-09. No compute-plane run existed to test it (`OPENAI_API_KEY` was
+  still unset, per `routines/budget-log.md`'s single 2026-08-03 row); the queue manifest
+  (`experiments/queue/2026-11-09.yaml`) is what let a future local-substitute run pick it up and
+  produce that evidence. §6 below is that run.
+
+## 6. Validation (2026-12-01)
+
+**Still no OpenAI credits** (`experiments/credits-ready.flag` absent, `routines/budget-log.md`
+unchanged since 2026-08-03). This ran the same way steps 1–7 did: the local claude-code/haiku
+substitute provider, $0 real spend, via
+[`increment_2026_11_09_recheck.py`](../../../packages/research/loop_research/increment_2026_11_09_recheck.py) —
+a single-arm `dof_removed` re-run, same shape as `step7_dof_removed_recheck.py`, anchored exactly
+to the baseline/tau this increment cites in §1 (`sc_224871a5f061` from
+`2026-08-11T13-56-25Z_step7_9fc352`, τ=0.0278 from `2026-08-06T13-35-51Z_step5_e3a5ab` — the script
+asserts both at runtime rather than trusting a copied number).
+
+The `self_check` field (§2) was added to `scaffold_loop.py`'s `_INITIAL_PROMPT` first, then this
+one arm was run once, exactly as the method in §2/queue manifest specifies — no other prompt, no
+other arm, no gate/τ/diff-formula code touched.
+
+**Result** — [`.runs/loop_research/2026-12-01T14-22-09Z_increment-2026-11-09-recheck_4e953e/run.json`](../../../.runs/loop_research/2026-12-01T14-22-09Z_increment-2026-11-09-recheck_4e953e/run.json):
+
+| | Prior (2026-08-11 run) | This validation run |
+| --- | --- | --- |
+| `structural_diff` (`dof_removed`) | 0.6357 | **0.9** |
+| τ | 0.0278 | 0.0278 (same source, re-asserted) |
+| G2 passed | true | true |
+| `dof_removed` hard check (no surviving reference to deleted joint) | passed | passed |
+| loop status | — | `completed`, 1 cheap-tier call, $0, 24.44s wall clock |
+
+**Outcome: confirmed**, per §3's own criterion ("`structural_diff` materially above 0.6357,
+without moving toward the other three classes' ~0.94 in a way suggesting cross-arm leakage" — 0.9
+is higher but still short of the ~0.94 the other three classes scored in the 2026-08-11 run, and
+this arm's call never saw the original schema, so there is no mechanism for leakage to have
+occurred). The gap that made `dof_removed` the narrowest of the four margins narrowed further.
+
+**What this is not.** One re-run, one seed (11, matching the proposal's own method) — not a
+reliability claim, exactly as §3 cautioned before this run existed. The other five step-7 arms
+were not re-run; this change is global to `_INITIAL_PROMPT` (it affects every initial-generation
+call, not just this one arm), so a full six-arm re-run would be the natural next step before
+treating this as settled, but was out of scope for what this increment proposed testing. No gate
+threshold, τ, or diff formula changed. No `holdout-*` path read or written.

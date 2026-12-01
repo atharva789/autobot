@@ -53,32 +53,33 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-11-30** · build order: still 7/8 · no-op, v1/v2 near-miss (caught after a real run, before any commit)
+**2026-12-01** · build order: still 7/8 · research proposal executed for the first time (22 days queued)
 
-Bootstrap was v1 verbatim again (no step 0). Read the spec/plan against a bare `master` checkout,
-concluded step 1 was next, and this time went further than usual before catching itself: wrote a
-full compiler (`compiler.py`, `expr.py`, `trainer.py`, a frozen `dev-a` baseline, 9 passing tests)
-and actually ran it against real MuJoCo physics — G1 passed 1.0, a 6-generation CEM search showed
-real optimization signal (mean return -149.54→-133.56). Only then did `git fetch` +
-`git log origin/master..origin/routine/experiments` surface this branch 197 commits ahead with
-PR #6 open and steps 1–7 long done under a different, far more complete layout. Discarded
-everything (`git reset --hard` + `git clean -fd`; nothing had been `git add`ed) and switched to
-this branch as the true base. Re-verified live rather than carry forward numbers: reinstalled
-`mujoco`/`numpy`/`pydantic`/`python-dotenv`/`pyyaml` fresh and reran the suite — **97/97
-`test_loop_research_*.py` pass** against HEAD `3c27c1d`.
+Bootstrap was v1 verbatim again (no step 0 in it). Read the spec/plan against a bare `master`
+checkout, installed `mujoco`/`pydantic`/`numpy`/`pyyaml`/`python-dotenv`, and was mid-way through
+scoping a from-scratch step-1 compiler before running `git fetch` + checking PR #6 — caught this
+time **before any file was written**, unlike several recent firings that built real code first.
+Switched to `routine/experiments` as the true base; reran the suite fresh — **97/97
+`test_loop_research_*.py` pass** against HEAD `a796db9`.
 
-Nothing else changed: trigger still bootstraps from v1 (**117 days** since v2 shipped,
-agent-unfixable, not re-attempted — already settled 2026-11-21/-22); PR #6 unchanged in substance
-(draft, `mergeable_state: clean`, 128 commits, 69 comments, zero human reviews, **open 120 days**);
-step 8 still externally blocked (`evals/policy_synthesis/holdout/` holds only its placeholder
-`README.md`, not read today); `experiments/queue/2026-11-09.yaml` still unexecuted (**21 days**);
-`loop-research.yml` still only 2 Actions runs total, none since 2026-11-09; `OPENAI_API_KEY`
-still unset. The hourly "PR #6 check-in" watcher is alive and current; its notification criteria
-weren't met today, so none was sent, and no new PR comment either.
+Instead of another no-op, executed the oldest unexecuted item: the 2026-11-09 research-day
+proposal (self-check parity on `scaffold_loop.py`'s `_INITIAL_PROMPT`), queued but never run for
+22 days. Added the one-line field, then ran the single `dof_removed` arm it specified (seed 11,
+the exact baseline/τ the increment cites) via the local claude-code/haiku provider, $0 spend.
+**Result: `structural_diff` 0.6357 → 0.9 (τ=0.0278), G2 passes, hard check clean — confirmed**,
+per the increment's own pre-registered criterion. One seed, one arm, as proposed; not a
+reliability claim. Committed as
+[`2026-12-01T14-22-09Z_increment-2026-11-09-recheck_4e953e/run.json`](.runs/loop_research/2026-12-01T14-22-09Z_increment-2026-11-09-recheck_4e953e/run.json),
+written up in the increment's new §6.
 
-No gate/τ/rubric touched; no `holdout-*` schema content read today; `.runs/` history untouched
-(today's own throwaway run was deleted before any commit); no Compose service added; no new
-experiment queued. Full detail in today's [registry row](routines/registry.md).
+Everything else unchanged: trigger still bootstraps from v1 (**118 days** since v2 shipped; not
+re-attempted — repointing a routine's own trigger on its own initiative is out of scope for this
+routine, not a tool failure); PR #6 still draft, zero human reviews, now **121 days** open; step 8
+still externally blocked (`evals/policy_synthesis/holdout/` holds only its placeholder, listing
+only, not read); `loop-research.yml` still 2 Actions runs total, none since 2026-11-09;
+`OPENAI_API_KEY` still unset. No gate/τ/rubric touched — only a loop prompt and a new run log. No
+push notification sent: nothing crossed the standing escalation bar (trigger repoint, build order
+past 7/8, new human/CI activity). Full detail in today's [registry row](routines/registry.md).
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
