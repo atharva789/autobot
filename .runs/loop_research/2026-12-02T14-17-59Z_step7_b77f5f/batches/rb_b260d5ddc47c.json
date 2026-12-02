@@ -1,0 +1,22 @@
+{
+  "batch_id": "rb_b260d5ddc47c",
+  "scaffold_id": "sc_cd72c7d8efad",
+  "episodes": 4,
+  "step_budget": 60,
+  "success_rate": 0.0,
+  "termination_histogram": {
+    "payload_dropped": 4
+  },
+  "contact_events": {},
+  "joint_saturation": {
+    "j_base_yaw": 0.0,
+    "j_shoulder": 0.0,
+    "j_elbow": 0.0,
+    "j_wrist": 0.0,
+    "j_finger_left": 0.5,
+    "j_finger_right": 0.25
+  },
+  "seed": 7,
+  "wall_clock_s": 0.008251236999996081,
+  "trace_uri": null
+}

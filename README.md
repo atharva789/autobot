@@ -53,33 +53,48 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-01** · build order: still 7/8 · research proposal executed for the first time (22 days queued)
+**2026-12-02** · build order: still 7/8 · full six-arm re-run + new G2/G3 research proposal
 
-Bootstrap was v1 verbatim again (no step 0 in it). Read the spec/plan against a bare `master`
-checkout, installed `mujoco`/`pydantic`/`numpy`/`pyyaml`/`python-dotenv`, and was mid-way through
-scoping a from-scratch step-1 compiler before running `git fetch` + checking PR #6 — caught this
-time **before any file was written**, unlike several recent firings that built real code first.
-Switched to `routine/experiments` as the true base; reran the suite fresh — **97/97
-`test_loop_research_*.py` pass** against HEAD `a796db9`.
+Step 0 run first (`git fetch origin routine/experiments` + PR check) before reading the build
+order — no v1/v2 near-miss. Bootstrap is still the trigger's stored `v1` prompt (**119 days**
+since `v2` shipped 2026-08-05; `update_trigger` confirmed agent-unfixable 2026-11-04/-21, not
+re-attempted). Installed `mujoco`/`numpy`/`pydantic`/`pytest`/`python-dotenv` fresh and reran the
+suite live — **97/97 `test_loop_research_*.py` pass** against HEAD `ae347ac`.
 
-Instead of another no-op, executed the oldest unexecuted item: the 2026-11-09 research-day
-proposal (self-check parity on `scaffold_loop.py`'s `_INITIAL_PROMPT`), queued but never run for
-22 days. Added the one-line field, then ran the single `dof_removed` arm it specified (seed 11,
-the exact baseline/τ the increment cites) via the local claude-code/haiku provider, $0 spend.
-**Result: `structural_diff` 0.6357 → 0.9 (τ=0.0278), G2 passes, hard check clean — confirmed**,
-per the increment's own pre-registered criterion. One seed, one arm, as proposed; not a
-reliability claim. Committed as
-[`2026-12-01T14-22-09Z_increment-2026-11-09-recheck_4e953e/run.json`](.runs/loop_research/2026-12-01T14-22-09Z_increment-2026-11-09-recheck_4e953e/run.json),
-written up in the increment's new §6.
+2026-12-01 validated 2026-11-09's `self_check` proposal on a single `dof_removed` arm only; today
+ran `step7_run.py` in full — all six arms plus the negative control, live MuJoCo physics, $0 spend
+(local claude-code/haiku substitute). **All gates pass; the negative control still correctly fails
+G1–G3 on every required arm.** Committed as
+[`2026-12-02T14-17-59Z_step7_b77f5f/run.json`](.runs/loop_research/2026-12-02T14-17-59Z_step7_b77f5f/run.json):
 
-Everything else unchanged: trigger still bootstraps from v1 (**118 days** since v2 shipped; not
-re-attempted — repointing a routine's own trigger on its own initiative is out of scope for this
-routine, not a tool failure); PR #6 still draft, zero human reviews, now **121 days** open; step 8
-still externally blocked (`evals/policy_synthesis/holdout/` holds only its placeholder, listing
-only, not read); `loop-research.yml` still 2 Actions runs total, none since 2026-11-09;
-`OPENAI_API_KEY` still unset. No gate/τ/rubric touched — only a loop prompt and a new run log. No
-push notification sent: nothing crossed the standing escalation bar (trigger repoint, build order
-past 7/8, new human/CI activity). Full detail in today's [registry row](routines/registry.md).
+| G2 class | `D` (2026-08-11) | `D` (2026-12-02) |
+| --- | --- | --- |
+| `link_scaled` | 0.9079 | 0.6677 |
+| `limits_altered` | 0.9432 | 0.7155 |
+| `dof_removed` | 0.6357 | 0.8758 |
+| `topology_swapped` | 0.9432 | 0.8900 |
+
+(τ = 0.0278; G3 `dev-a` vs `dev-b`: `D` = 0.7896.) `dof_removed`'s 2026-11-09 confirm criterion
+still holds at full scale. `link_scaled`/`limits_altered` inverted from 2026-08-11 — decomposing
+`D` into its four weighted components showed this traces to two incidental term-name matches
+between independent calls (`actuator_effort_penalty`, `touch_contact`), not reduced schema
+engagement; no gate is at risk (0.6677 is ~24× τ). Written up in the increment's new §7.
+
+That finding motivated a new proposal: a naming-vocabulary negative-control variant to test
+whether `D`'s largest-weighted component (`term_names`, 0.40) gives exploitable credit for naming
+coincidence the existing static control can't exercise. Scored 4–5/5 on every rubric dimension,
+queued as [`2026-12-02-g2-naming-vocabulary-control.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-02-g2-naming-vocabulary-control.md)
++ `experiments/queue/2026-12-02.yaml` — not implemented today, per the routine's propose/execute
+split.
+
+Everything else unchanged: PR #6 still draft, zero human reviews, **122 days** open, 130 commits,
+70 comments; step 8 still externally blocked (`evals/policy_synthesis/holdout/` holds only its
+placeholder); `loop-research.yml` still 2 Actions runs total, none since 2026-11-09;
+`OPENAI_API_KEY` still unset. No gate/τ/rubric touched — only run logs, increment docs, and a
+queue manifest. No push notification sent: nothing crossed the standing escalation bar (trigger
+repoint, build order past 7/8, new human/CI activity) — confirmed/extended research evidence isn't
+an action the human needs to take right now. Full detail in today's
+[registry row](routines/registry.md).
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
