@@ -1,0 +1,227 @@
+{
+  "run_id": "2026-12-03T14-26-12Z_vocab-reuse-characterization_32637c",
+  "git_sha": "47488c729620830c118551522b811e566d04f04c",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_vocab_control_dev-a",
+    "sc_vocab_control_dev-b"
+  ],
+  "batches": [],
+  "gates": [
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_vocab_control_dev-a.link_scaled",
+      "passed": false,
+      "score": 0.0,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "link_scaled",
+        "structural_diff": 0.0,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_vocab_control_dev-a",
+        "mutant_scaffold_id": "sc_vocab_control_dev-a.link_scaled"
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_vocab_control_dev-a.limits_altered",
+      "passed": false,
+      "score": 0.0,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "limits_altered",
+        "structural_diff": 0.0,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_vocab_control_dev-a",
+        "mutant_scaffold_id": "sc_vocab_control_dev-a.limits_altered"
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_vocab_control_dev-a.dof_removed",
+      "passed": false,
+      "score": 0.0263,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "dof_removed",
+        "structural_diff": 0.0263,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_vocab_control_dev-a",
+        "mutant_scaffold_id": "sc_vocab_control_dev-a.dof_removed",
+        "dof_removed_hard_check": {
+          "deleted_joint": "j_shoulder",
+          "offending_symbols": [],
+          "passed": true
+        }
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_vocab_control_dev-a.topology_swapped",
+      "passed": false,
+      "score": 0.0,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "topology_swapped",
+        "structural_diff": 0.0,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_vocab_control_dev-a",
+        "mutant_scaffold_id": "sc_vocab_control_dev-a.topology_swapped"
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G3",
+      "scaffold_id": "sc_vocab_control_dev-a",
+      "passed": true,
+      "score": 0.2069,
+      "threshold": 0.0278,
+      "detail": {
+        "schema_a": "dev-a",
+        "schema_b": "dev-b",
+        "structural_diff": 0.2069,
+        "tau": 0.0278,
+        "scaffold_a_id": "sc_vocab_control_dev-a",
+        "scaffold_b_id": "sc_vocab_control_dev-b"
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G1",
+      "scaffold_id": "sc_vocab_control_dev-a",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 18,
+        "total": 18,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G1",
+      "scaffold_id": "sc_vocab_control_dev-b",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 14,
+        "total": 14,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 5,
+          "body": 7,
+          "site": 3,
+          "actuator": 4,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 0.0,
+    "ceiling_hit": false,
+    "note": "purely programmatic control + arithmetic structural diff; no model calls"
+  },
+  "replay": {
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+    "dev_b_schema_digest": "sha256:6812aa6aa66f2fa63698d5b42a6d10309c334282925c6eec4ce8e5640cefd02c",
+    "prompt_version": "n/a",
+    "model_id": "vocabulary_reuse_control",
+    "seed": 0
+  },
+  "manifest_path": null,
+  "control": {
+    "loop": "vocabulary_reuse_control",
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-12-02-g2-naming-vocabulary-control.md",
+    "tau": 0.0278,
+    "tau_source": ".runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json",
+    "g1_dev_a": {
+      "passed": true,
+      "score": 1.0
+    },
+    "g1_dev_b": {
+      "passed": true,
+      "score": 1.0
+    },
+    "g2_by_class": {
+      "link_scaled": {
+        "passed": false,
+        "structural_diff": 0.0
+      },
+      "limits_altered": {
+        "passed": false,
+        "structural_diff": 0.0
+      },
+      "dof_removed": {
+        "passed": false,
+        "structural_diff": 0.0263
+      },
+      "topology_swapped": {
+        "passed": false,
+        "structural_diff": 0.0
+      }
+    },
+    "g3_dev_a_vs_dev_b": {
+      "passed": true,
+      "structural_diff": 0.2069
+    },
+    "component_decomposition": {
+      "G2:link_scaled": {
+        "term_names": 0.0,
+        "symbol_set": 0.0,
+        "termination_causes": 0.0,
+        "weight_distance": 0.0,
+        "D": 0.0
+      },
+      "G2:limits_altered": {
+        "term_names": 0.0,
+        "symbol_set": 0.0,
+        "termination_causes": 0.0,
+        "weight_distance": 0.0,
+        "D": 0.0
+      },
+      "G2:dof_removed": {
+        "term_names": 0.0,
+        "symbol_set": 0.1053,
+        "termination_causes": 0.0,
+        "weight_distance": 0.0,
+        "D": 0.0263
+      },
+      "G2:topology_swapped": {
+        "term_names": 0.0,
+        "symbol_set": 0.0,
+        "termination_causes": 0.0,
+        "weight_distance": 0.0,
+        "D": 0.0
+      },
+      "G3:dev-a-vs-dev-b": {
+        "term_names": 0.0,
+        "symbol_set": 0.8276,
+        "termination_causes": 0.0,
+        "weight_distance": 0.0,
+        "D": 0.2069
+      }
+    },
+    "confirms_if_met": true,
+    "refutes_if_met": false,
+    "outcome": "confirms_if",
+    "outcome_detail": "term_names collapsed to 0.0 by construction AND at least one comparison's D no longer clears tau -- the naming-vocabulary shortcut is a real, exploitable gap in G2/G3's current weighting, not just incidental noise."
+  }
+}

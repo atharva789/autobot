@@ -1,9 +1,15 @@
 # Increment 2026-12-02 — a naming-vocabulary negative control for G2/G3
 
-**Status:** proposed, not implemented. Scored against `contracts/eval-contract.md`'s rubric below;
-queued for the compute plane / a future local-substitute firing as
-`experiments/queue/2026-12-02.yaml`. Per the routine's own authority (spec.md §9), a research-day
-proposal is written and queued, not implemented unilaterally that same day.
+**Status:** executed 2026-12-03 (see §6) — **confirms_if met, and more sharply than proposed.**
+Implemented as `packages/research/loop_research/vocabulary_reuse_loop.py` and run via
+`vocabulary_reuse_characterization_run.py`. Pending human review on PR #6 along with everything
+else on `routine/experiments`.
+
+**Original status (2026-12-02):** proposed, not implemented. Scored against
+`contracts/eval-contract.md`'s rubric below; queued for the compute plane / a future
+local-substitute firing as `experiments/queue/2026-12-02.yaml`. Per the routine's own authority
+(spec.md §9), a research-day proposal is written and queued, not implemented unilaterally that
+same day.
 
 **Why today is a research day, not an implementation day.** Build order (plan.md §7) is still 7/8;
 step 8 remains externally blocked on `evals/policy_synthesis/holdout/`, which still holds only its
@@ -113,3 +119,71 @@ All five dimensions clear the ≥3 bar — queued, not discarded.
   already attributes today's `link_scaled`/`limits_altered` inversion to naming coincidence, not to
   the prompt change. This increment is the follow-up investigation that observation motivates, not
   a retraction of that one.
+
+## 6. Outcome (2026-12-03) — executed, confirms_if met
+
+Implemented `vocabulary_reuse_loop.py` exactly as proposed in §2: reads the real entity table
+(`entity_table.py`, same as the real loop), passes G1 on every schema it is pointed at, but draws
+every reward-term/termination name and weight from the fixed vocabulary bank in §2, in the same
+order, every call. Ran it via the new `vocabulary_reuse_characterization_run.py` against dev-a,
+dev-b, and dev-a's four G2 permutation mutants — mirroring `step5_run.py`'s structure, but scoring
+the new control instead of `static_scaffold_loop`. τ (0.0278) was read at runtime from the already-
+committed `.runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json`, not recomputed — this
+increment does not calibrate a second τ. Full numbers, 9 passing tests
+(`tests/test_loop_research_vocabulary_reuse.py`), and the committed run:
+[`run.json`](../../../.runs/loop_research/2026-12-03T14-26-12Z_vocab-reuse-characterization_32637c/run.json).
+
+**G1: passes on both dev schemas**, as designed — dev-a 1.0 (18/18), dev-b 1.0 (14/14). Unlike
+`static_scaffold_loop`, which fails G1 off dev-a by construction, this control is never caught by
+G1 on any schema.
+
+**G2: fails to register divergence on all four permutation classes — not just the two §1
+flagged.**
+
+| Class | D | τ | Gate | `term_names` | `symbol_set` | `termination_causes` | `weight_distance` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `link_scaled` | 0.0 | 0.0278 | **evades** | 0.0 | 0.0 | 0.0 | 0.0 |
+| `limits_altered` | 0.0 | 0.0278 | **evades** | 0.0 | 0.0 | 0.0 | 0.0 |
+| `dof_removed` | 0.0263 | 0.0278 | **evades** (just under τ) | 0.0 | 0.1053 | 0.0 | 0.0 |
+| `topology_swapped` | 0.0 | 0.0278 | **evades** | 0.0 | 0.0 | 0.0 | 0.0 |
+
+**G3 (dev-a vs dev-b): the only gate that catches it** — D = 0.2069 > τ, driven entirely by
+`symbol_set` (0.8276); `term_names`/`termination_causes` are still 0.0.
+
+**Why this is sharper than §3 predicted, and not a bug in the control:** `link_scaled`,
+`limits_altered`, and `topology_swapped` (`permutations.py`) only change numeric attributes
+(`pos`/`size`/`fromto`/`range`) or an element's parent in the XML tree — none of them rename a
+single joint, body, site, actuator, or sensor. A control whose symbol selection is a pure function
+of *entity names* (sorted lists from `entity_table.py`) is therefore byte-identical before and
+after those three mutations by construction: `D = 0.0` is not noise, it is the exact, reproducible
+consequence of a loop that genuinely reads the schema's vocabulary (passing G1, satisfying
+loop-contract.md C2 — "the schema is read, not assumed") while never engaging with its geometry,
+joint limits, or topology at all. Only `dof_removed` changes the *entity table itself* (the deleted
+joint's actuator disappears), which is the only reason `symbol_set` moves at all on that class —
+and it still lands 0.0015 short of τ. `G3` only catches this control because dev-a and dev-b happen
+to differ enough in actuator/joint *naming* (not just geometry) for `symbol_set` to separate them;
+nothing in this result required the control to reason about either schema's structure.
+
+**Confirms_if is met, on a wider margin than proposed:** §3 asked whether the *other three*
+components (0.60 combined weight) are "enough on their own" once `term_names` collapses to 0.0 by
+construction. For three of four G2 classes they are not merely insufficient — they contribute
+nothing at all (`symbol_set`/`termination_causes`/`weight_distance` all 0.0), because this control
+is a pure function of entity *names*, and those three permutation classes never touch names. G2 is
+not weakened on this control — it is **fully blind** to it on 3 of its 4 classes, and only 0.0015
+away from blind on the fourth.
+
+**Scope, stated plainly:** this is a characterization of one deliberately-constructed control, not
+a claim about the real loop (`scaffold_loop.py`). The real loop's reward-term names vary call to
+call (independent model calls, loop-contract.md C6), which is a different mechanism from this
+control's fixed vocabulary — whether the real loop's *symbol references* (not names) move under
+`link_scaled`/`limits_altered`/`topology_swapped` the way G2 assumes is a separate, open question
+this increment does not answer, flagged here as a natural next research-day target: re-run
+`step7_run.py`'s existing G2 arms and check each class's component decomposition (not just pass/
+fail) the same way this increment's §1 observation and this outcome did.
+
+**No gate/τ/rubric/diff-formula code was touched to produce this result** — `structural_diff.py`,
+`structural_gates.py`, and `tau.py` are read-only in both the new control and the runner.
+`vocabulary_reuse_characterization_run.py` is a measurement script, not a gate; whether G2's
+`symbol_set` component should weigh anything beyond entity-name set membership is a question for a
+human-reviewed `eval-contract.md` version bump, not something this increment or its validation run
+may decide.

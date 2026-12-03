@@ -1,0 +1,117 @@
+{
+  "scaffold_id": "sc_vocab_control_dev-a",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "effort_penalty",
+      "weight": 0.2,
+      "expression": "-(abs(actuator.m_base_yaw) + abs(actuator.m_elbow) + abs(actuator.m_finger_left) + abs(actuator.m_finger_right) + abs(actuator.m_shoulder) + abs(actuator.m_wrist))",
+      "symbols": [
+        "actuator.m_base_yaw",
+        "actuator.m_elbow",
+        "actuator.m_finger_left",
+        "actuator.m_finger_right",
+        "actuator.m_shoulder",
+        "actuator.m_wrist"
+      ],
+      "rationale": "Generic actuator-effort penalty, drawn from the fixed vocabulary bank."
+    },
+    {
+      "name": "distance_error",
+      "weight": 0.35,
+      "expression": "-abs(site.payload_center.pos.z - site.shelf_target.pos.z)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Generic height-error penalty, drawn from the fixed vocabulary bank."
+    },
+    {
+      "name": "contact_bonus",
+      "weight": 0.2,
+      "expression": "sensor.s_touch_left",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Generic contact bonus, drawn from the fixed vocabulary bank."
+    },
+    {
+      "name": "velocity_penalty",
+      "weight": 0.15,
+      "expression": "-(abs(joint.j_base_yaw.vel) + abs(joint.j_elbow.vel) + abs(joint.j_finger_left.vel) + abs(joint.j_finger_right.vel) + abs(joint.j_payload_free.vel) + abs(joint.j_shoulder.vel) + abs(joint.j_wrist.vel))",
+      "symbols": [
+        "joint.j_base_yaw.vel",
+        "joint.j_elbow.vel",
+        "joint.j_finger_left.vel",
+        "joint.j_finger_right.vel",
+        "joint.j_payload_free.vel",
+        "joint.j_shoulder.vel",
+        "joint.j_wrist.vel"
+      ],
+      "rationale": "Generic joint-velocity penalty, drawn from the fixed vocabulary bank."
+    },
+    {
+      "name": "drift_penalty",
+      "weight": 0.1,
+      "expression": "-(abs(body.payload.pos.x) + abs(body.payload.pos.y))",
+      "symbols": [
+        "body.payload.pos.x",
+        "body.payload.pos.y"
+      ],
+      "rationale": "Generic lateral-drift penalty, drawn from the fixed vocabulary bank."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success",
+      "predicate": "abs(site.payload_center.pos.z - site.shelf_target.pos.z) < 0.03",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "dropped",
+      "predicate": "abs(joint.j_base_yaw.qpos) > const.joint_runaway_margin",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "cause_label": "drop"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "payload_mass",
+      "range": [
+        0.3,
+        0.5
+      ],
+      "advance_when": "success_rate > 0.6 over 32 episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "friction.tangential",
+      "range": [
+        0.6,
+        1.2
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "n/a",
+    "model_id": "vocabulary_reuse_control",
+    "model_tier": "cheap",
+    "seed": 0,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": null,
+  "motivating_batch_id": null
+}
