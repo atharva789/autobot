@@ -53,59 +53,54 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-03** · build order: still 7/8 · executed the queued G2/G3 naming-vocabulary control —
-**G2 is fully blind to it on 3 of 4 permutation classes, and misses the 4th by 0.0015**
+**2026-12-04** · build order: still 7/8 · new research proposal queued — **term_names (D's largest
+weight) sits at 82-100% of ceiling on every G2 class, symbol_set never exceeds 69%**
 
 Step 0 run first (`git fetch origin routine/experiments`, `gh api .../pulls/6`) before reading the
-build order — no v1/v2 near-miss; discarded a brief stale-`master` duplicate-build detour before
-any file was added or committed. Bootstrap is still the trigger's stored `v1` prompt (**120 days**
-since `v2` shipped 2026-08-05; `update_trigger` confirmed agent-unfixable 2026-11-04/-21, not
-re-attempted). Installed `mujoco`/`pytest`/`pydantic`/`python-dotenv`/`pyyaml` fresh and reran the
-suite live — **106/106 `test_loop_research_*.py` pass** (97 pre-existing + 9 new) against HEAD
-`47488c7`.
+build order. No v1/v2 near-miss this time — but confirmed via `list_triggers` that the trigger
+(`trig_012k5hZBEfTpeyTjTaJ2aGcb`) still hard-codes `daily-loop-research.v1.md` by filename, **121
+days** since `v2` shipped 2026-08-05. Not repointed today either — same deliberate reasoning every
+prior entry gives (see "Note on v2's status" in [`routines/registry.md`](routines/registry.md)):
+changing unattended automation's own prompt is a human decision, not something this routine does on
+its own initiative, even though the tool to do it is available. Installed `mujoco`/`numpy`/
+`pydantic`/`python-dotenv` fresh and reran the suite live — **106/106 `test_loop_research_*.py`
+pass**, unchanged, against HEAD `2cc057c`.
 
-Executed 2026-12-02's queued proposal rather than write a new one: implemented
-[`vocabulary_reuse_loop.py`](packages/research/loop_research/vocabulary_reuse_loop.py) — a second
-negative control that, unlike `static_scaffold_loop`, reads each schema's real entity table and
-passes G1 everywhere, but always names its reward terms/terminations from a small fixed vocabulary
-bank. Ran it via
-[`vocabulary_reuse_characterization_run.py`](packages/research/loop_research/vocabulary_reuse_characterization_run.py)
-against dev-a, dev-b, and all four G2 permutation mutants; τ (0.0278) read live from the already-
-committed `2026-08-06T13-35-51Z_step5_e3a5ab/run.json`, not recomputed. Committed:
-[`2026-12-03T14-26-12Z_vocab-reuse-characterization_32637c/run.json`](.runs/loop_research/2026-12-03T14-26-12Z_vocab-reuse-characterization_32637c/run.json).
+No unexecuted proposal was waiting in `experiments/queue/` (2026-08-08, 2026-11-09, and 2026-12-02's
+manifests are all already executed per the increments they point at), so today proposes a new one
+rather than executing an old one. Re-derived, read-only, `structural_diff.py`'s four weighted
+components for the real loop's already-committed G2 results
+([`2026-12-02T14-17-59Z_step7_b77f5f/run.json`](.runs/loop_research/2026-12-02T14-17-59Z_step7_b77f5f/run.json),
+using the `original_scaffold_id`/`mutant_scaffold_id` pairs its own `gates.json` records — no gate/
+diff-formula code touched, exact match on the committed `D` values):
 
-**Result, sharper than the proposal's own hypothesis:**
+| Permutation | `D` | `term_names` (×0.40) | `symbol_set` (×0.25) | `termination_causes` (×0.20) | `weight_dist` (×0.15) |
+| --- | --- | --- | --- | --- | --- |
+| `link_scaled` | 0.6677 | 0.8182 | 0.6923 | 0.8333 | 0.0045 |
+| `limits_altered` | 0.7155 | 0.9375 | 0.6765 | 0.8571 | 0.0000 |
+| `dof_removed` | 0.8758 | 1.0000 | 0.6364 | 0.8333 | 1.0000 |
+| `topology_swapped` | 0.8900 | 1.0000 | 0.5600 | 1.0000 | 1.0000 |
 
-| G2 class | `D` | τ | Gate | `symbol_set` component |
-| --- | --- | --- | --- | --- |
-| `link_scaled` | 0.0 | 0.0278 | evades | 0.0 |
-| `limits_altered` | 0.0 | 0.0278 | evades | 0.0 |
-| `dof_removed` | 0.0263 | 0.0278 | evades (by 0.0015) | 0.1053 |
-| `topology_swapped` | 0.0 | 0.0278 | evades | 0.0 |
+`term_names` — the gate's largest single weight — sits near its ceiling on every class, including
+`link_scaled`/`limits_altered` where no entity is renamed at all; `2026-12-02`'s increment already
+showed this same component can be independently *depressed* by incidental cross-call wording
+overlap, so it swings in both directions without tracking real schema engagement either way.
+`symbol_set`, the component most directly anchored to the schema, never exceeds 69% of its own
+ceiling on any class. Proposed (not implemented): anchor each reward-term/termination `name` to the
+leaf of its own `symbols[0]`, so `term_names` tracks `symbol_set` instead of varying independently
+of it. Scored 5/5/4/4/5 across the rubric's five dimensions (falsifiability/grounding/scope/cost/
+cheat-resistance) in
+[today's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-04-symbol-anchored-term-naming.md),
+queued as
+[`experiments/queue/2026-12-04.yaml`](experiments/queue/2026-12-04.yaml) for a future firing to
+implement and run — same propose/execute split `2026-11-09` and `2026-12-02` used.
 
-G3 (`dev-a` vs `dev-b`) is the **only** gate that catches it: `D` = 0.2069, driven entirely by
-`symbol_set` (0.8276). `term_names`/`termination_causes` are 0.0 everywhere, by construction — the
-control's point — but `symbol_set` is *also* 0.0 on three of four G2 classes, because
-`link_scaled`/`limits_altered`/`topology_swapped` (`permutations.py`) never rename an entity, only
-rescale, retune, or reparent it. A loop whose symbol choice is purely a function of entity *names*
-is therefore byte-identical before and after those three mutations — not a bug in the control, the
-exact, reproducible shape of a loop that reads the schema's vocabulary (passing G1, satisfying
-loop-contract.md C2) while never engaging with its geometry, limits, or topology. **G1 passes on
-both dev-a (1.0, 18/18) and dev-b (1.0, 14/14).** 9 new tests, all passing:
-[`test_loop_research_vocabulary_reuse.py`](tests/test_loop_research_vocabulary_reuse.py). Full
-numbers and the open follow-up question (does the real loop's own G2 result share this blind spot)
-written up in the increment's new
-[§6](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-02-g2-naming-vocabulary-control.md#6-outcome-2026-12-03--executed-confirms_if-met).
-
-No gate/τ/rubric/diff-formula code touched — `structural_diff.py`, `structural_gates.py`, `tau.py`
-are read-only in both the new control and the runner; this is a measurement, not a fix. Everything
-else unchanged: PR #6 still draft, zero human reviews, **123 days** open; step 8 still externally
-blocked (`evals/policy_synthesis/holdout/` holds only its placeholder); `OPENAI_API_KEY` still
-unset. **A push notification was sent** for this result — a 3-of-4-classes-blind gap in the gate
-spec.md calls "the most expensive gate and the one that matters most" is a substantive finding
-about the project's core validity claim, not routine housekeeping, even though it falls outside
-the standing hourly watcher's narrower escalation bar (trigger repoint / build order / PR
-activity). Full detail in today's [registry row](routines/registry.md).
+Everything else unchanged: PR #6 still draft, zero formal reviews, **124 days** open (72 comments);
+step 8 still externally blocked (`evals/policy_synthesis/holdout/` holds only its placeholder);
+`OPENAI_API_KEY` still unset. No new push notification sent — nothing above is new beyond what
+prior entries and the standing hourly PR watcher already flag; today's only new fact is the queued
+proposal itself, which is routine cadence, not an escalation. No gate/τ/rubric criterion touched; no
+`holdout-*` content read (this firing); `.runs/` history untouched (read-only, nothing appended).
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
