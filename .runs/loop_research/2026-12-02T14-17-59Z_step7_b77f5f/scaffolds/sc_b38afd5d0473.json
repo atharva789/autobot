@@ -1,0 +1,176 @@
+{
+  "scaffold_id": "sc_b38afd5d0473",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "payload_lift_progress",
+      "weight": 1.0,
+      "expression": "min(body.payload.pos.z, site.shelf_target.pos.z)",
+      "symbols": [
+        "body.payload.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Unchanged. Rewards payload height up to shelf height and saturates above it."
+    },
+    {
+      "name": "shelf_height_error",
+      "weight": -1.0,
+      "expression": "abs(site.shelf_target.pos.z - site.payload_center.pos.z)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Unchanged. Penalizes the vertical gap between payload_center and shelf_target."
+    },
+    {
+      "name": "grip_proximity_closure",
+      "weight": 1.0,
+      "expression": "max(0.0, 0.1 - (abs(site.grip_center.pos.x - site.payload_center.pos.x) + abs(site.grip_center.pos.y - site.payload_center.pos.y) + abs(site.grip_center.pos.z - site.payload_center.pos.z))) * clamp(actuator.m_finger_left.ctrl + actuator.m_finger_right.ctrl, 0.0, 1.0)",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z",
+        "actuator.m_finger_left.ctrl",
+        "actuator.m_finger_right.ctrl"
+      ],
+      "rationale": "Replaces the touch-gated term, which never fired (contact_events empty). Credits finger closure only when grip_center is within about 0.1 L1 of payload_center, using no sqrt. Weight raised from 0.2 to 1.0 so the proximity bonus (max 0.1) is comparable to the other shaping terms."
+    },
+    {
+      "name": "grip_to_payload_distance",
+      "weight": -0.3,
+      "expression": "abs(site.grip_center.pos.x - site.payload_center.pos.x) + abs(site.grip_center.pos.y - site.payload_center.pos.y) + abs(site.grip_center.pos.z - site.payload_center.pos.z)",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Unchanged. The L1 penalty continues to pull the hand toward the payload and is the only term that still gives gradient before a grasp forms."
+    },
+    {
+      "name": "actuator_effort_penalty",
+      "weight": -0.001,
+      "expression": "abs(actuator.m_shoulder.force) + abs(actuator.m_elbow.force) + abs(actuator.m_wrist.force) + abs(actuator.m_base_yaw.force)",
+      "symbols": [
+        "actuator.m_shoulder.force",
+        "actuator.m_elbow.force",
+        "actuator.m_wrist.force",
+        "actuator.m_base_yaw.force"
+      ],
+      "rationale": "Unchanged. Arm joints never saturated, so there is no evidence to change effort weighting."
+    },
+    {
+      "name": "arm_joint_velocity_penalty",
+      "weight": -0.01,
+      "expression": "abs(joint.j_shoulder.qvel) + abs(joint.j_elbow.qvel) + abs(joint.j_wrist.qvel) + abs(joint.j_base_yaw.qvel)",
+      "symbols": [
+        "joint.j_shoulder.qvel",
+        "joint.j_elbow.qvel",
+        "joint.j_wrist.qvel",
+        "joint.j_base_yaw.qvel"
+      ],
+      "rationale": "Unchanged. Promotes smooth arm motion; no evidence of arm instability in the rollouts."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "payload_dropped",
+      "predicate": "site.payload_center.pos.z < site.grip_center.pos.z - 0.1",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.grip_center.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    },
+    {
+      "name": "shelf_reached",
+      "predicate": "abs(site.shelf_target.pos.z - site.payload_center.pos.z) < 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "success"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        0.5
+      ],
+      "advance_when": "success termination rate >= 0.8 over the last 500 episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "payload_mass",
+      "range": [
+        0.5,
+        1.0
+      ],
+      "advance_when": "success termination rate >= 0.8 over the last 500 episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_mass",
+      "range": [
+        1.0,
+        2.0
+      ],
+      "advance_when": "end of training"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        2.0
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_init_x_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_target_height_offset",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_friction",
+      "range": [
+        0.5,
+        1.2
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 7,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_cd72c7d8efad",
+  "motivating_batch_id": "rb_b260d5ddc47c"
+}

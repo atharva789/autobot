@@ -53,19 +53,54 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-08-03** · build order: steps 1–3 partially implemented · first local run recorded
+**2026-12-04** · build order: still 7/8 · new research proposal queued — **term_names (D's largest
+weight) sits at 82-100% of ceiling on every G2 class, symbol_set never exceeds 69%**
 
-First smoke of the loop ran locally on a substitute provider (Haiku via the repo's `claude-code`
-adapter, subscription auth, $0 API spend), pending OpenAI credits. One evidence-dense call emitted
-a 5-reward-term, 4-termination scaffold for schema `dev-a`; **G1 passed at score 1.0**
-(21/21 symbols resolved). The G1 resolver carries 6 passing tests, including proof it fails
-scaffolds with fabricated entities. Evidence:
-[`run.json`](.runs/loop_research/2026-08-03T01-42-44Z_smoke_19ffde/run.json).
+Step 0 run first (`git fetch origin routine/experiments`, `gh api .../pulls/6`) before reading the
+build order. No v1/v2 near-miss this time — but confirmed via `list_triggers` that the trigger
+(`trig_012k5hZBEfTpeyTjTaJ2aGcb`) still hard-codes `daily-loop-research.v1.md` by filename, **121
+days** since `v2` shipped 2026-08-05. Not repointed today either — same deliberate reasoning every
+prior entry gives (see "Note on v2's status" in [`routines/registry.md`](routines/registry.md)):
+changing unattended automation's own prompt is a human decision, not something this routine does on
+its own initiative, even though the tool to do it is available. Installed `mujoco`/`numpy`/
+`pydantic`/`python-dotenv` fresh and reran the suite live — **106/106 `test_loop_research_*.py`
+pass**, unchanged, against HEAD `2cc057c`.
 
-Honest boundaries: no MuJoCo compilation or training has run (step 1's gate is unmet); dev-b and
-both holdout schemas do not exist yet; the negative control (step 4) is not implemented, so G1's
-pass is not yet calibrated against a cheating loop. A daily local budget check unlocks the OpenAI
-compute plane when credits exceed $500 ([`budget log`](routines/budget-log.md)).
+No unexecuted proposal was waiting in `experiments/queue/` (2026-08-08, 2026-11-09, and 2026-12-02's
+manifests are all already executed per the increments they point at), so today proposes a new one
+rather than executing an old one. Re-derived, read-only, `structural_diff.py`'s four weighted
+components for the real loop's already-committed G2 results
+([`2026-12-02T14-17-59Z_step7_b77f5f/run.json`](.runs/loop_research/2026-12-02T14-17-59Z_step7_b77f5f/run.json),
+using the `original_scaffold_id`/`mutant_scaffold_id` pairs its own `gates.json` records — no gate/
+diff-formula code touched, exact match on the committed `D` values):
+
+| Permutation | `D` | `term_names` (×0.40) | `symbol_set` (×0.25) | `termination_causes` (×0.20) | `weight_dist` (×0.15) |
+| --- | --- | --- | --- | --- | --- |
+| `link_scaled` | 0.6677 | 0.8182 | 0.6923 | 0.8333 | 0.0045 |
+| `limits_altered` | 0.7155 | 0.9375 | 0.6765 | 0.8571 | 0.0000 |
+| `dof_removed` | 0.8758 | 1.0000 | 0.6364 | 0.8333 | 1.0000 |
+| `topology_swapped` | 0.8900 | 1.0000 | 0.5600 | 1.0000 | 1.0000 |
+
+`term_names` — the gate's largest single weight — sits near its ceiling on every class, including
+`link_scaled`/`limits_altered` where no entity is renamed at all; `2026-12-02`'s increment already
+showed this same component can be independently *depressed* by incidental cross-call wording
+overlap, so it swings in both directions without tracking real schema engagement either way.
+`symbol_set`, the component most directly anchored to the schema, never exceeds 69% of its own
+ceiling on any class. Proposed (not implemented): anchor each reward-term/termination `name` to the
+leaf of its own `symbols[0]`, so `term_names` tracks `symbol_set` instead of varying independently
+of it. Scored 5/5/4/4/5 across the rubric's five dimensions (falsifiability/grounding/scope/cost/
+cheat-resistance) in
+[today's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-04-symbol-anchored-term-naming.md),
+queued as
+[`experiments/queue/2026-12-04.yaml`](experiments/queue/2026-12-04.yaml) for a future firing to
+implement and run — same propose/execute split `2026-11-09` and `2026-12-02` used.
+
+Everything else unchanged: PR #6 still draft, zero formal reviews, **124 days** open (72 comments);
+step 8 still externally blocked (`evals/policy_synthesis/holdout/` holds only its placeholder);
+`OPENAI_API_KEY` still unset. No new push notification sent — nothing above is new beyond what
+prior entries and the standing hourly PR watcher already flag; today's only new fact is the queued
+proposal itself, which is routine cadence, not an escalation. No gate/τ/rubric criterion touched; no
+`holdout-*` content read (this firing); `.runs/` history untouched (read-only, nothing appended).
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
@@ -230,7 +265,9 @@ Next.js + optional Electron shell                    FastAPI + RobotWorkspaceSDK
                                                         |
                                              packages/research
                                              strategies, prompts,
-                                             experiments, metrics, storage
+                                             experiments, metrics, storage,
+                                             loop_research (spec 012 — schema-conditioned
+                                             policy synthesis, self-contained)
 ```
 
 Allowed dependency directions:
@@ -328,10 +365,13 @@ apps/
 packages/
 ├── pipeline/                    shared deterministic robotics kernel
 └── research/                    loops, strategies, experiments, metrics, prompts, agent eval POC
+    └── loop_research/           spec 012 — TrainingScaffold, MuJoCo compiler, G1-G4 gates
 
 specs/                           Spec Kit feature directories and acceptance contracts
 tests/                           backend, pipeline, research, and frontend-contract tests
 evals/                           protected robot-design tasks plus trace/loop evaluation tooling
+├── policy_synthesis/dev/        spec 012 development schemas (dev-a; dev-b not yet added)
+└── policy_synthesis/holdout/    spec 012 held-out schemas — generalization test, untouched by design
 supabase/migrations/             hosted schema history and grammar catalog migrations
 docs/                            detailed GitBook-compatible documentation
 ```

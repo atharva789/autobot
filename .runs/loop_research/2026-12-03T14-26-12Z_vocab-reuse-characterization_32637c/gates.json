@@ -1,0 +1,125 @@
+[
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_vocab_control_dev-a.link_scaled",
+    "passed": false,
+    "score": 0.0,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "link_scaled",
+      "structural_diff": 0.0,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_vocab_control_dev-a",
+      "mutant_scaffold_id": "sc_vocab_control_dev-a.link_scaled"
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_vocab_control_dev-a.limits_altered",
+    "passed": false,
+    "score": 0.0,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "limits_altered",
+      "structural_diff": 0.0,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_vocab_control_dev-a",
+      "mutant_scaffold_id": "sc_vocab_control_dev-a.limits_altered"
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_vocab_control_dev-a.dof_removed",
+    "passed": false,
+    "score": 0.0263,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "dof_removed",
+      "structural_diff": 0.0263,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_vocab_control_dev-a",
+      "mutant_scaffold_id": "sc_vocab_control_dev-a.dof_removed",
+      "dof_removed_hard_check": {
+        "deleted_joint": "j_shoulder",
+        "offending_symbols": [],
+        "passed": true
+      }
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_vocab_control_dev-a.topology_swapped",
+    "passed": false,
+    "score": 0.0,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "topology_swapped",
+      "structural_diff": 0.0,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_vocab_control_dev-a",
+      "mutant_scaffold_id": "sc_vocab_control_dev-a.topology_swapped"
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G3",
+    "scaffold_id": "sc_vocab_control_dev-a",
+    "passed": true,
+    "score": 0.2069,
+    "threshold": 0.0278,
+    "detail": {
+      "schema_a": "dev-a",
+      "schema_b": "dev-b",
+      "structural_diff": 0.2069,
+      "tau": 0.0278,
+      "scaffold_a_id": "sc_vocab_control_dev-a",
+      "scaffold_b_id": "sc_vocab_control_dev-b"
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G1",
+    "scaffold_id": "sc_vocab_control_dev-a",
+    "passed": true,
+    "score": 1.0,
+    "threshold": 0.8,
+    "detail": {
+      "resolved": 18,
+      "total": 18,
+      "unresolved": [],
+      "termination_unresolved": [],
+      "entity_counts": {
+        "joint": 7,
+        "body": 8,
+        "site": 3,
+        "actuator": 6,
+        "sensor": 3
+      }
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G1",
+    "scaffold_id": "sc_vocab_control_dev-b",
+    "passed": true,
+    "score": 1.0,
+    "threshold": 0.8,
+    "detail": {
+      "resolved": 14,
+      "total": 14,
+      "unresolved": [],
+      "termination_unresolved": [],
+      "entity_counts": {
+        "joint": 5,
+        "body": 7,
+        "site": 3,
+        "actuator": 4,
+        "sensor": 3
+      }
+    },
+    "rubric_version": "v1"
+  }
+]
