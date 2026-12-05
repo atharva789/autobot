@@ -48,16 +48,49 @@ from packages.research.loop_research.entity_table import EntityTable, load_model
 from packages.research.loop_research.expr import ExpressionError
 from packages.research.loop_research.mujoco_compiler import CompilationError, compile_scaffold
 from packages.research.loop_research.rollout import Policy, run_batch, sample_constants
-from packages.research.loop_research.symbols import SymbolSyntaxError
+from packages.research.loop_research.symbols import SymbolSyntaxError, parse_symbol
+
+
+class NamingConstraintError(ValueError):
+    """Increment 2026-12-04: a reward term's or termination's ``name`` must end in the leaf
+    entity name of its own ``symbols[0]``. A naming-format rejection, not a compile failure in
+    the MuJoCo sense -- grouped into ``_SCAFFOLD_COMPILE_ERRORS`` below so it takes the same
+    repair-retry path (``_REPAIR_PROMPT``) as any other reason a revision doesn't stick."""
+
 
 # Every exception a model-authored scaffold can legitimately trigger while compiling against a
-# schema: an unresolvable/malformed symbol (CompilationError, SymbolSyntaxError) or an expression
+# schema: an unresolvable/malformed symbol (CompilationError, SymbolSyntaxError), an expression
 # using anything outside the whitelisted grammar (ExpressionError, e.g. a function name not in
-# {abs, clamp, max, min}). All three are `ValueError` subclasses but siblings of each other, not a
-# shared parent -- catching only `CompilationError` here missed `ExpressionError` outright and
-# crashed the loop instead of recording "revision N failed to compile" (found running this live:
-# a reply used a function name outside expr.py's whitelist).
-_SCAFFOLD_COMPILE_ERRORS = (CompilationError, ExpressionError, SymbolSyntaxError)
+# {abs, clamp, max, min}), or a name not anchored to its own first symbol (NamingConstraintError,
+# increment 2026-12-04). All are `ValueError` subclasses but siblings of each other, not a shared
+# parent -- catching only `CompilationError` here missed `ExpressionError` outright and crashed
+# the loop instead of recording "revision N failed to compile" (found running this live: a reply
+# used a function name outside expr.py's whitelist).
+_SCAFFOLD_COMPILE_ERRORS = (CompilationError, ExpressionError, SymbolSyntaxError, NamingConstraintError)
+
+
+def _check_name_anchoring(candidate: TrainingScaffold) -> None:
+    """Increment 2026-12-04 (specs/012-.../increments/2026-12-04-symbol-anchored-term-naming.md):
+    reject a candidate whose reward-term or termination ``name`` does not end in the leaf entity
+    name of its own ``symbols[0]``. Purely a naming-format check -- does not touch
+    `expression`/`predicate` semantics, weights, or which symbols a term may reference."""
+
+    for label, entries in (
+        ("reward term", candidate.reward_terms),
+        ("termination", candidate.terminations),
+    ):
+        for entry in entries:
+            if not entry.symbols:
+                continue  # unreachable in practice: construction requires >=1 symbol per entry
+            try:
+                leaf = parse_symbol(entry.symbols[0]).entity
+            except SymbolSyntaxError:
+                continue  # a malformed symbol is reported by the compile step itself, not here
+            if not entry.name.endswith(leaf):
+                raise NamingConstraintError(
+                    f"{label} name {entry.name!r} must end in {leaf!r}, the leaf entity of its "
+                    f"own first symbol ({entry.symbols[0]!r}) -- increment 2026-12-04"
+                )
 from packages.research.loop_research.scaffold import (
     ModelTier,
     Provenance,
@@ -135,7 +168,13 @@ clamp(x, lo, hi). No other function name is permitted -- not sqrt, not pow, not 
 (the clamping function is spelled "clamp", not "clip"). Using any function outside this exact list
 of four will fail to compile and the whole revision will be discarded. If you need a square root
 or a power, restructure the expression to avoid it (e.g. compare squared distances instead of
-taking a square root)."""
+taking a square root).
+
+Naming rule: every reward term's and termination's "name" must END with the leaf entity name of
+its own first listed "symbols" entry (symbols[0]) -- e.g. symbols[0]="site.shelf_target.pos.z"
+has leaf entity "shelf_target", so a valid name is "progress_shelf_target" or
+"lift__shelf_target" (any prefix you choose, joined to that exact leaf). A name that does not end
+this way will fail to compile and the whole revision will be discarded."""
 
 _INITIAL_PROMPT = """You are designing an RL training scaffold for one specific robot.
 
@@ -372,6 +411,7 @@ def _produce_compiling_candidate(
             motivating_batch_id=motivating_batch_id,
         )
         try:
+            _check_name_anchoring(candidate)
             compiled_factory = _dry_run_compile(candidate, model, entities, config)
             return candidate, compiled_factory, tier, calls, attempt
         except _SCAFFOLD_COMPILE_ERRORS as exc:

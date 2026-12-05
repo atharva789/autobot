@@ -53,54 +53,52 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-04** · build order: still 7/8 · new research proposal queued — **term_names (D's largest
-weight) sits at 82-100% of ceiling on every G2 class, symbol_set never exceeds 69%**
+**2026-12-05** · build order: still 7/8 · executed the 2026-12-04 proposal — **inconclusive: the
+naming-anchoring constraint did not close the `term_names`/`symbol_set` gap**
 
-Step 0 run first (`git fetch origin routine/experiments`, `gh api .../pulls/6`) before reading the
-build order. No v1/v2 near-miss this time — but confirmed via `list_triggers` that the trigger
-(`trig_012k5hZBEfTpeyTjTaJ2aGcb`) still hard-codes `daily-loop-research.v1.md` by filename, **121
-days** since `v2` shipped 2026-08-05. Not repointed today either — same deliberate reasoning every
-prior entry gives (see "Note on v2's status" in [`routines/registry.md`](routines/registry.md)):
-changing unattended automation's own prompt is a human decision, not something this routine does on
-its own initiative, even though the tool to do it is available. Installed `mujoco`/`numpy`/
-`pydantic`/`python-dotenv` fresh and reran the suite live — **106/106 `test_loop_research_*.py`
-pass**, unchanged, against HEAD `2cc057c`.
+Today was an execute day: `experiments/queue/2026-12-04.yaml` was the one unexecuted manifest
+waiting (2026-08-08/2026-11-09/2026-12-02's are already executed). Implemented
+[2026-12-04's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-04-symbol-anchored-term-naming.md)
+exactly as scoped: `scaffold_loop.py` gained `NamingConstraintError`/`_check_name_anchoring`
+(rejects a reward-term/termination `name` that doesn't end in its own `symbols[0]`'s leaf entity,
+on the same repair-retry path every other compile failure already takes) and one added paragraph
+in the shared `_SYMBOL_GRAMMAR` block so all three prompts carry the rule. No gate, `tau`, or
+diff-formula code touched. 15/15 `tests/test_loop_research_step7.py` pass (3 new, 5 existing
+fixtures updated so each still isolates its own intended failure path), 109/109 `test_loop_research_*`
+pass overall.
 
-No unexecuted proposal was waiting in `experiments/queue/` (2026-08-08, 2026-11-09, and 2026-12-02's
-manifests are all already executed per the increments they point at), so today proposes a new one
-rather than executing an old one. Re-derived, read-only, `structural_diff.py`'s four weighted
-components for the real loop's already-committed G2 results
-([`2026-12-02T14-17-59Z_step7_b77f5f/run.json`](.runs/loop_research/2026-12-02T14-17-59Z_step7_b77f5f/run.json),
-using the `original_scaffold_id`/`mutant_scaffold_id` pairs its own `gates.json` records — no gate/
-diff-formula code touched, exact match on the committed `D` values):
+Re-ran the real loop's four G2 arms with the constraint active
+([`packages/research/loop_research/increment_2026_12_04_recheck.py`](packages/research/loop_research/increment_2026_12_04_recheck.py),
+same `_CONFIG_G2` `step7_run.py` uses — 5 real `claude-code/haiku` calls). Committed:
+[`2026-12-05T14-31-07Z_increment-2026-12-04-recheck_e3956a/run.json`](.runs/loop_research/2026-12-05T14-31-07Z_increment-2026-12-04-recheck_e3956a/run.json).
 
-| Permutation | `D` | `term_names` (×0.40) | `symbol_set` (×0.25) | `termination_causes` (×0.20) | `weight_dist` (×0.15) |
+| Permutation | `D` | `term_names` | `symbol_set` | \|gap\| | `D / τ` |
 | --- | --- | --- | --- | --- | --- |
-| `link_scaled` | 0.6677 | 0.8182 | 0.6923 | 0.8333 | 0.0045 |
-| `limits_altered` | 0.7155 | 0.9375 | 0.6765 | 0.8571 | 0.0000 |
-| `dof_removed` | 0.8758 | 1.0000 | 0.6364 | 0.8333 | 1.0000 |
-| `topology_swapped` | 0.8900 | 1.0000 | 0.5600 | 1.0000 | 1.0000 |
+| `link_scaled` | 0.5615 | 0.7778 | 0.4615 | 0.3163 | 20.2× |
+| `limits_altered` | 0.7033 | 0.8889 | 0.6111 | 0.2778 | 25.3× |
+| `dof_removed` | 0.6111 | 0.9231 | 0.4286 | 0.4945 | 22.0× |
+| `topology_swapped` | 0.6857 | 0.9091 | 0.6818 | 0.2273 | 24.7× |
 
-`term_names` — the gate's largest single weight — sits near its ceiling on every class, including
-`link_scaled`/`limits_altered` where no entity is renamed at all; `2026-12-02`'s increment already
-showed this same component can be independently *depressed* by incidental cross-call wording
-overlap, so it swings in both directions without tracking real schema engagement either way.
-`symbol_set`, the component most directly anchored to the schema, never exceeds 69% of its own
-ceiling on any class. Proposed (not implemented): anchor each reward-term/termination `name` to the
-leaf of its own `symbols[0]`, so `term_names` tracks `symbol_set` instead of varying independently
-of it. Scored 5/5/4/4/5 across the rubric's five dimensions (falsifiability/grounding/scope/cost/
-cheat-resistance) in
-[today's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-04-symbol-anchored-term-naming.md),
-queued as
-[`experiments/queue/2026-12-04.yaml`](experiments/queue/2026-12-04.yaml) for a future firing to
-implement and run — same propose/execute split `2026-11-09` and `2026-12-02` used.
+Neither pre-registered outcome fired. Confirmation needed the gap ≤0.1 on every class — it is
+0.23–0.49, and on `dof_removed` it is *wider* than the 0.44 that motivated the change. Refutation
+needed `D` under ~3×τ on any class — every class still clears τ by 20–25×, essentially unchanged.
+Likely cause, stated in [the increment's §6](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-04-symbol-anchored-term-naming.md#6-outcome-2026-12-05-recheck):
+the constraint anchors only `name`'s suffix; `term_names`'s jaccard distance is driven by the
+whole string, so an unconstrained free-form prefix still varies independently of `symbol_set`. The
+change is kept (harmless, no false rejections observed) but does not resolve what it targeted; a
+tighter anchoring scheme is suggested as a future proposal, not decided here.
 
-Everything else unchanged: PR #6 still draft, zero formal reviews, **124 days** open (72 comments);
-step 8 still externally blocked (`evals/policy_synthesis/holdout/` holds only its placeholder);
-`OPENAI_API_KEY` still unset. No new push notification sent — nothing above is new beyond what
-prior entries and the standing hourly PR watcher already flag; today's only new fact is the queued
-proposal itself, which is routine cadence, not an escalation. No gate/τ/rubric criterion touched; no
-`holdout-*` content read (this firing); `.runs/` history untouched (read-only, nothing appended).
+Also recorded, each previously flagged and unchanged: PR #6 still draft, zero formal reviews,
+**125 days** open (73 comments); the scheduled trigger
+(`trig_012k5hZBEfTpeyTjTaJ2aGcb`, checked via `get_trigger`) still hard-codes
+`daily-loop-research.v1.md` by filename, **122 days** since `v2` shipped — not repointed today,
+same standing reasoning as every prior entry (a human decision, not this routine's to make
+unilaterally). Step 8 still externally blocked (`evals/policy_synthesis/holdout/` holds only its
+placeholder, not read this firing); `OPENAI_API_KEY` still unset; `.runs/` history untouched except
+one appended run. This firing's own near-miss: before finding `routine/experiments`, it read
+`plan.md`/`spec.md` against a stale `master`-only checkout and began duplicating build-order step
+1 (`compiler.py`/`g1.py`/`records.py`) there — caught before any commit, discarded via
+`git stash drop` once `routine/experiments` turned up 130+ commits of already-completed work.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed

@@ -18,7 +18,9 @@ from packages.research.loop_research import scaffold_loop
 from packages.research.loop_research.baselines import DEV_A_SCHEMA
 from packages.research.loop_research.scaffold_loop import (
     LoopCallError,
+    NamingConstraintError,
     ScaffoldLoopConfig,
+    _check_name_anchoring,
     _generate_revision,
     run_scaffold_loop,
 )
@@ -35,14 +37,15 @@ def _initial_reply_json() -> dict:
     return {
         "reward_terms": [
             {
-                "name": "lift",
+                # names below satisfy increment 2026-12-04: must end in symbols[0]'s leaf entity
+                "name": "lift_payload_center",
                 "weight": 0.5,
                 "expression": "-abs(site.payload_center.pos.z - site.shelf_target.pos.z)",
                 "symbols": ["site.payload_center.pos.z", "site.shelf_target.pos.z"],
                 "rationale": "close the height gap to the shelf",
             },
             {
-                "name": "grip",
+                "name": "grip_s_touch_left",
                 "weight": 0.2,
                 "expression": "sensor.s_touch_left",
                 "symbols": ["sensor.s_touch_left"],
@@ -51,7 +54,7 @@ def _initial_reply_json() -> dict:
         ],
         "terminations": [
             {
-                "name": "success",
+                "name": "success_payload_center",
                 "predicate": "abs(site.payload_center.pos.z - site.shelf_target.pos.z) < 0.03",
                 "symbols": ["site.payload_center.pos.z", "site.shelf_target.pos.z"],
                 "cause_label": "success",
@@ -203,6 +206,8 @@ def test_fabricated_symbol_reply_aborts_at_compile_not_recorded() -> None:
     bad = _initial_reply_json()
     bad["reward_terms"][0]["expression"] = "body.torso.pos.z"
     bad["reward_terms"][0]["symbols"] = ["body.torso.pos.z"]
+    bad["reward_terms"][0]["name"] = "lift_torso"  # keep naming constraint satisfied; isolate the
+    # fabricated-entity failure this test is actually about from increment 2026-12-04's check
 
     config = ScaffoldLoopConfig()
     with patch.object(scaffold_loop, "_invoke", return_value=json.dumps(bad)):
@@ -249,6 +254,8 @@ def test_compile_error_repair_recovers_within_the_same_revision() -> None:
     bad = _initial_reply_json()
     bad["reward_terms"][0]["expression"] = "const.table_height - site.payload_center.pos.z"
     bad["reward_terms"][0]["symbols"] = ["const.table_height", "site.payload_center.pos.z"]
+    bad["reward_terms"][0]["name"] = "lift_table_height"  # keep naming constraint satisfied;
+    # isolate the unbound-const failure this test is about from increment 2026-12-04's check
 
     fixed = _initial_reply_json()
     fixed["randomization"] = [
@@ -257,6 +264,7 @@ def test_compile_error_repair_recovers_within_the_same_revision() -> None:
     ]
     fixed["reward_terms"][0]["expression"] = "const.table_height - site.payload_center.pos.z"
     fixed["reward_terms"][0]["symbols"] = ["const.table_height", "site.payload_center.pos.z"]
+    fixed["reward_terms"][0]["name"] = "lift_table_height"
 
     replies = iter([json.dumps(bad), json.dumps(fixed)])
     calls_made: list[str] = []
@@ -283,6 +291,8 @@ def test_compile_error_repair_gives_up_after_max_retries() -> None:
     bad = _initial_reply_json()
     bad["reward_terms"][0]["expression"] = "const.table_height - site.payload_center.pos.z"
     bad["reward_terms"][0]["symbols"] = ["const.table_height", "site.payload_center.pos.z"]
+    bad["reward_terms"][0]["name"] = "lift_table_height"  # keep naming constraint satisfied;
+    # isolate the unbound-const failure this test is about from increment 2026-12-04's check
 
     call_count = 0
 
@@ -313,6 +323,8 @@ def test_unbound_const_reference_aborts_gracefully_not_a_crash() -> None:
     bad = _initial_reply_json()
     bad["reward_terms"][0]["expression"] = "const.table_height - site.payload_center.pos.z"
     bad["reward_terms"][0]["symbols"] = ["const.table_height", "site.payload_center.pos.z"]
+    bad["reward_terms"][0]["name"] = "lift_table_height"  # keep naming constraint satisfied;
+    # isolate the unbound-const failure this test is about from increment 2026-12-04's check
 
     config = ScaffoldLoopConfig()
     with patch.object(scaffold_loop, "_invoke", return_value=json.dumps(bad)):
@@ -321,3 +333,54 @@ def test_unbound_const_reference_aborts_gracefully_not_a_crash() -> None:
     assert result.status == "aborted_error"
     assert result.scaffolds == ()
     assert "compile" in result.cost["error"]
+
+
+def test_name_anchoring_accepts_a_name_ending_in_its_own_leaf_symbol() -> None:
+    """Increment 2026-12-04: a term whose name ends in symbols[0]'s leaf entity passes
+    unconditionally -- this is a formatting check, not a new gate with its own score."""
+
+    scaffold = scaffold_loop._build_candidate(
+        _initial_reply_json(),
+        "cheap",
+        ScaffoldLoopConfig(),
+        schema_path=DEV_A_SCHEMA,
+        schema_digest="sha256:test",
+        task_text=_TASK,
+        parent_id=None,
+        motivating_batch_id=None,
+    )
+    _check_name_anchoring(scaffold)  # must not raise
+
+
+def test_name_anchoring_rejects_a_name_not_ending_in_its_own_leaf_symbol() -> None:
+    reply = _initial_reply_json()
+    reply["reward_terms"][0]["name"] = "lift_shelf_target"  # symbols[0] leaf is payload_center
+    scaffold = scaffold_loop._build_candidate(
+        reply,
+        "cheap",
+        ScaffoldLoopConfig(),
+        schema_path=DEV_A_SCHEMA,
+        schema_digest="sha256:test",
+        task_text=_TASK,
+        parent_id=None,
+        motivating_batch_id=None,
+    )
+    with pytest.raises(NamingConstraintError, match="payload_center"):
+        _check_name_anchoring(scaffold)
+
+
+def test_unanchored_name_reply_aborts_at_compile_via_the_real_loop() -> None:
+    """End-to-end: a reply that violates the naming constraint takes the same repair-then-abort
+    path as any other `_SCAFFOLD_COMPILE_ERRORS` -- never a silently-accepted scaffold."""
+
+    bad = _initial_reply_json()
+    bad["reward_terms"][0]["name"] = "lift_shelf_target"  # does not end in "payload_center"
+
+    config = ScaffoldLoopConfig(max_compile_retries=0)
+    with patch.object(scaffold_loop, "_invoke", return_value=json.dumps(bad)):
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "aborted_error"
+    assert result.scaffolds == ()
+    assert "compile" in result.cost["error"]
+    assert "payload_center" in result.cost["error"]

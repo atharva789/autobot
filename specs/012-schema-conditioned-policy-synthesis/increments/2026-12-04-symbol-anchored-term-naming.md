@@ -1,9 +1,10 @@
 # Increment 2026-12-04 — anchor reward/termination names to their primary symbol
 
-**Status:** proposed, not implemented. Scored against `contracts/eval-contract.md`'s rubric below;
-queued for a future firing (local-substitute or compute-plane) as
-`experiments/queue/2026-12-04.yaml`. Per the routine's own authority (spec.md §9), a research-day
-proposal is written and queued, not implemented unilaterally the same day.
+**Status:** implemented and rechecked 2026-12-05 — **inconclusive** against both pre-registered
+criteria below (§6). Scored against `contracts/eval-contract.md`'s rubric below; queued for a
+future firing (local-substitute or compute-plane) as `experiments/queue/2026-12-04.yaml`. Per the
+routine's own authority (spec.md §9), a research-day proposal is written and queued, not
+implemented unilaterally the same day — 2026-12-05 was that future firing.
 
 **Why today is a research day, not an implementation day.** Build order (plan.md §7) is still
 7/8; step 8 remains externally blocked on `evals/policy_synthesis/holdout/`, which still holds
@@ -126,3 +127,56 @@ All dimensions ≥ 3 — queued, not discarded.
   component is adding volatility on top of that genuine signal, in a direction that has already
   swung from "inflates margin" (2026-08-11→2026-12-02 link_scaled inversion) to "near ceiling
   regardless" (today), and anchoring it removes the volatility without removing the signal.
+
+## 6. Outcome (2026-12-05 recheck)
+
+**Implemented** 2026-12-05 in `scaffold_loop.py`: `NamingConstraintError`, `_check_name_anchoring`
+(checked in `_produce_compiling_candidate` before `_dry_run_compile`, same repair-retry path as
+every other `_SCAFFOLD_COMPILE_ERRORS` member), and one added paragraph to the shared
+`_SYMBOL_GRAMMAR` block (so `_INITIAL_PROMPT`/`_REVISION_PROMPT`/`_REPAIR_PROMPT` all carry the new
+rule, per §2's plan). `tests/test_loop_research_step7.py` gained three new tests for the check
+itself plus name fixes to five existing stubs whose `symbols[0]` the test mutates (so each test
+still isolates its own intended failure path rather than tripping the new check first).
+
+**Re-run**: `packages/research/loop_research/increment_2026_12_04_recheck.py`, exactly the method
+§2/the manifest specified — the real loop's four G2 arms (dev-a baseline vs each permutation
+mutant), same `_CONFIG_G2` `step7_run.py` uses. Committed run:
+[`.runs/loop_research/2026-12-05T14-31-07Z_increment-2026-12-04-recheck_e3956a/run.json`](../../../.runs/loop_research/2026-12-05T14-31-07Z_increment-2026-12-04-recheck_e3956a/run.json).
+
+| Permutation | `D` | `term_names` | `symbol_set` | `\|gap\|` | `D / tau` |
+| --- | --- | --- | --- | --- | --- |
+| `link_scaled` | 0.5615 | 0.7778 | 0.4615 | 0.3163 | 20.2× |
+| `limits_altered` | 0.7033 | 0.8889 | 0.6111 | 0.2778 | 25.3× |
+| `dof_removed` | 0.6111 | 0.9231 | 0.4286 | 0.4945 | 22.0× |
+| `topology_swapped` | 0.6857 | 0.9091 | 0.6818 | 0.2273 | 24.7× |
+
+**Neither pre-registered condition fired — outcome is `inconclusive`, not `confirms_if` or
+`refutes_if`:**
+
+- **Confirmation condition** (§3: `term_names` within ~0.1 of `symbol_set` on every class) did
+  **not** hold. The gap is 0.23–0.49, essentially the same range the constraint was meant to close
+  (the motivating table in §1 showed gaps of 0.13–0.44) — on `dof_removed` the gap is *wider* than
+  before (0.44 → 0.49). `term_names` still sits at 0.78–0.92, barely below its prior 0.82–1.0 range.
+- **Refutation condition** (§3: any class's `D` falling under ~3× τ) also did **not** hold — every
+  class still clears τ by 20–25×, essentially unchanged from the run this increment was built from.
+
+**Why the hypothesis's mechanism didn't fire.** The constraint only fixes the *suffix* of `name`
+(the leaf of `symbols[0]`); it leaves the prefix (`lift`, `progress`, `grip_contact`, whatever
+free-form role token the model picks) completely unconstrained, and `term_names` is computed over
+the *whole* string. Two terms anchored to the same symbol but with different prefixes still count
+as different names under `term_names`'s set-membership jaccard distance — which is exactly what
+keeps happening, since the model has no reason to reuse the same prefix vocabulary call to call.
+Anchoring the suffix did not anchor the set membership the gate actually measures.
+
+**Disposition:** this is a real negative result, not a bug in the recheck. The change is **kept in
+place** (it is a harmless, if ineffective, constraint — the prompts are slightly more specific, the
+`_check_name_anchoring` gate adds no false rejections observed in this run) but **does not solve
+the problem §1 identified**. `term_names`'s volatility from free-form wording remains a live
+concern for whoever reviews `eval-contract.md`'s weighting (§3's own fallback: "flag
+`eval-contract.md`'s weighting as needing human-reviewed revision rather than resolving it here").
+Suggested next angle for a future proposal (not decided here — a human reviews `eval-contract.md`
+changes): anchoring the *whole* `name` string deterministically to its symbols (e.g. requiring
+`name == f"{role}__{leaf}"` from a small closed vocabulary of role tokens, not free-form prefixes)
+rather than only constraining the suffix — but that is a larger, more opinionated constraint than
+today's, and deserves its own rubric scoring rather than being folded into this already-closed
+increment.
