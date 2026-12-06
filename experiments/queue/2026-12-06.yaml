@@ -1,0 +1,57 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2026-12-06-closed-vocabulary-reward-term-naming.md
+# for whichever runner picks this up first: the compute plane (once OPENAI_API_KEY exists,
+# routines/budget-log.md) or a future local-substitute firing (routines/registry.md "Local
+# substitute mode"). Nothing in this repo currently auto-executes a queued manifest's described
+# change — this is a recorded intent for a human or a future firing to act on, not a self-running
+# job today.
+purpose: research-proposal
+created: 2026-12-06
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-06-closed-vocabulary-reward-term-naming.md
+targets_gate: G2
+targets_gate_secondary: G3
+motivating_run: .runs/loop_research/2026-12-05T14-31-07Z_increment-2026-12-04-recheck_e3956a/run.json
+motivating_observation: >
+  2026-12-04's suffix-only name-anchoring constraint, rechecked 2026-12-05, left term_names (D's
+  largest weight, 0.40) at 0.78-0.92 against symbol_set at 0.43-0.68 — gaps of 0.23-0.49, nearly
+  unchanged from the 0.13-0.44 gaps that motivated it. Diagnosis in that increment's §6: the
+  constraint anchors only the name's suffix (the leaf of symbols[0]); term_names is a jaccard
+  distance over the whole name string, so the still-unconstrained free-form prefix keeps driving
+  divergence independent of which entity the term is about.
+tau_source: .runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json
+tau: 0.0278
+change:
+  file: packages/research/loop_research/scaffold_loop.py
+  status: not yet written
+  description: >
+    Replace the reward-term naming rule's suffix-only check with an exact-equality check: a
+    reward term's "name" must equal f"{role}__{leaf}" exactly, where "leaf" is the leaf entity of
+    symbols[0] (same extraction _check_name_anchoring already uses) and "role" is one of a small
+    fixed vocabulary of eight schema-agnostic role tokens (progress, effort, stability, contact,
+    safety, smoothness, alignment, bonus). Termination naming is left unchanged (not in scope —
+    structural_diff.py's term_names() reads only scaffold.reward_terms, so termination names have
+    no effect on D). No gate/tau/diff-formula code touched; no new field added to RewardTerm.
+method: >
+  Re-run step7_run.py's four G2 arms (dev-a baseline vs link_scaled/limits_altered/dof_removed/
+  topology_swapped) with the constraint active, same _CONFIG_G2/seeds as
+  increment_2026_12_04_recheck.py (a new script, not a rewrite — that one stays reproducible as
+  committed evidence). Decompose D into structural_diff.py's four components the same way. Also
+  record per-run how many candidates _check_name_anchoring rejected and required a repair-prompt
+  round, to measure the within-scaffold role/leaf collision risk the increment's §3 flags as a
+  real but unimplemented-today concern, not just a speculative one.
+confirms_if: >
+  The |term_names - symbol_set| gap narrows materially (versus 2026-12-05's 0.23-0.49 range) on at
+  least 3 of the 4 permutation classes, AND every class's D still clears tau by >=3x, AND no class
+  needed more repair-retry rounds than max_compile_retries already allows.
+refutes_if: >
+  The gap does not narrow on any class versus the 2026-12-05 baseline, OR any class's D falls
+  under ~3x tau, OR the repair-retry rate from naming collisions is high enough that scaffolds
+  routinely fail to produce compiling output within max_compile_retries.
+cost_estimate_usd: 0.0
+note: >
+  Not yet run; not yet implemented. Proposed 2026-12-06, same propose/execute split 2026-11-09's,
+  2026-12-02's, and 2026-12-04's manifests used. This manifest records the proposal for whichever
+  runner picks it up first.
