@@ -37,15 +37,16 @@ def _initial_reply_json() -> dict:
     return {
         "reward_terms": [
             {
-                # names below satisfy increment 2026-12-04: must end in symbols[0]'s leaf entity
-                "name": "lift_payload_center",
+                # names below satisfy increment 2026-12-06: must equal "<role>__<leaf>" exactly,
+                # <role> one of the eight closed-vocabulary tokens, <leaf> symbols[0]'s leaf entity
+                "name": "progress__payload_center",
                 "weight": 0.5,
                 "expression": "-abs(site.payload_center.pos.z - site.shelf_target.pos.z)",
                 "symbols": ["site.payload_center.pos.z", "site.shelf_target.pos.z"],
                 "rationale": "close the height gap to the shelf",
             },
             {
-                "name": "grip_s_touch_left",
+                "name": "contact__s_touch_left",
                 "weight": 0.2,
                 "expression": "sensor.s_touch_left",
                 "symbols": ["sensor.s_touch_left"],
@@ -254,8 +255,8 @@ def test_compile_error_repair_recovers_within_the_same_revision() -> None:
     bad = _initial_reply_json()
     bad["reward_terms"][0]["expression"] = "const.table_height - site.payload_center.pos.z"
     bad["reward_terms"][0]["symbols"] = ["const.table_height", "site.payload_center.pos.z"]
-    bad["reward_terms"][0]["name"] = "lift_table_height"  # keep naming constraint satisfied;
-    # isolate the unbound-const failure this test is about from increment 2026-12-04's check
+    bad["reward_terms"][0]["name"] = "progress__table_height"  # keep naming constraint satisfied;
+    # isolate the unbound-const failure this test is about from the 2026-12-04/2026-12-06 checks
 
     fixed = _initial_reply_json()
     fixed["randomization"] = [
@@ -264,7 +265,7 @@ def test_compile_error_repair_recovers_within_the_same_revision() -> None:
     ]
     fixed["reward_terms"][0]["expression"] = "const.table_height - site.payload_center.pos.z"
     fixed["reward_terms"][0]["symbols"] = ["const.table_height", "site.payload_center.pos.z"]
-    fixed["reward_terms"][0]["name"] = "lift_table_height"
+    fixed["reward_terms"][0]["name"] = "progress__table_height"
 
     replies = iter([json.dumps(bad), json.dumps(fixed)])
     calls_made: list[str] = []
@@ -291,8 +292,8 @@ def test_compile_error_repair_gives_up_after_max_retries() -> None:
     bad = _initial_reply_json()
     bad["reward_terms"][0]["expression"] = "const.table_height - site.payload_center.pos.z"
     bad["reward_terms"][0]["symbols"] = ["const.table_height", "site.payload_center.pos.z"]
-    bad["reward_terms"][0]["name"] = "lift_table_height"  # keep naming constraint satisfied;
-    # isolate the unbound-const failure this test is about from increment 2026-12-04's check
+    bad["reward_terms"][0]["name"] = "progress__table_height"  # keep naming constraint satisfied;
+    # isolate the unbound-const failure this test is about from the 2026-12-04/2026-12-06 checks
 
     call_count = 0
 
@@ -323,8 +324,8 @@ def test_unbound_const_reference_aborts_gracefully_not_a_crash() -> None:
     bad = _initial_reply_json()
     bad["reward_terms"][0]["expression"] = "const.table_height - site.payload_center.pos.z"
     bad["reward_terms"][0]["symbols"] = ["const.table_height", "site.payload_center.pos.z"]
-    bad["reward_terms"][0]["name"] = "lift_table_height"  # keep naming constraint satisfied;
-    # isolate the unbound-const failure this test is about from increment 2026-12-04's check
+    bad["reward_terms"][0]["name"] = "progress__table_height"  # keep naming constraint satisfied;
+    # isolate the unbound-const failure this test is about from the 2026-12-04/2026-12-06 checks
 
     config = ScaffoldLoopConfig()
     with patch.object(scaffold_loop, "_invoke", return_value=json.dumps(bad)):
@@ -335,8 +336,24 @@ def test_unbound_const_reference_aborts_gracefully_not_a_crash() -> None:
     assert "compile" in result.cost["error"]
 
 
+def _candidate_with_reward_term_name(name: str):
+    reply = _initial_reply_json()
+    reply["reward_terms"][0]["name"] = name
+    return scaffold_loop._build_candidate(
+        reply,
+        "cheap",
+        ScaffoldLoopConfig(),
+        schema_path=DEV_A_SCHEMA,
+        schema_digest="sha256:test",
+        task_text=_TASK,
+        parent_id=None,
+        motivating_batch_id=None,
+    )
+
+
 def test_name_anchoring_accepts_a_name_ending_in_its_own_leaf_symbol() -> None:
-    """Increment 2026-12-04: a term whose name ends in symbols[0]'s leaf entity passes
+    """Increment 2026-12-06: a reward-term name that equals "<role>__<leaf>" exactly, with role
+    one of the eight closed-vocabulary tokens and leaf symbols[0]'s leaf entity, passes
     unconditionally -- this is a formatting check, not a new gate with its own score."""
 
     scaffold = scaffold_loop._build_candidate(
@@ -353,8 +370,48 @@ def test_name_anchoring_accepts_a_name_ending_in_its_own_leaf_symbol() -> None:
 
 
 def test_name_anchoring_rejects_a_name_not_ending_in_its_own_leaf_symbol() -> None:
+    # symbols[0] leaf is payload_center; this name doesn't end in it at all.
+    scaffold = _candidate_with_reward_term_name("lift_shelf_target")
+    with pytest.raises(NamingConstraintError, match="payload_center"):
+        _check_name_anchoring(scaffold)
+
+
+def test_name_anchoring_rejects_a_free_form_prefix_even_when_it_ends_in_the_leaf() -> None:
+    """The exact behavior 2026-12-06 tightens versus 2026-12-04: a name that DOES end in the
+    right leaf, with a double-underscore separator, but whose role token is not one of the eight
+    closed-vocabulary tokens -- 2026-12-04's suffix-only rule would have accepted this; 2026-12-06
+    must not."""
+
+    scaffold = _candidate_with_reward_term_name("lift__payload_center")  # "lift" not in vocabulary
+    with pytest.raises(NamingConstraintError, match="'<role>__payload_center' exactly"):
+        _check_name_anchoring(scaffold)
+
+
+def test_name_anchoring_rejects_wrong_separator() -> None:
+    scaffold = _candidate_with_reward_term_name("progress_payload_center")  # single underscore
+    with pytest.raises(NamingConstraintError, match="payload_center"):
+        _check_name_anchoring(scaffold)
+
+
+def test_name_anchoring_rejects_trailing_text_after_the_leaf() -> None:
+    scaffold = _candidate_with_reward_term_name("progress__payload_center_zone")
+    with pytest.raises(NamingConstraintError, match="payload_center"):
+        _check_name_anchoring(scaffold)
+
+
+def test_name_anchoring_accepts_every_closed_vocabulary_role() -> None:
+    for role in scaffold_loop._REWARD_TERM_ROLE_TOKENS:
+        scaffold = _candidate_with_reward_term_name(f"{role}__payload_center")
+        _check_name_anchoring(scaffold)  # must not raise for any of the eight
+
+
+def test_termination_naming_rule_is_unchanged_suffix_only() -> None:
+    """Terminations keep 2026-12-04's looser rule: `structural_diff.py`'s `term_names()` reads
+    only reward terms, so a termination's exact name has no effect on D and is not tightened."""
+
     reply = _initial_reply_json()
-    reply["reward_terms"][0]["name"] = "lift_shelf_target"  # symbols[0] leaf is payload_center
+    # free-form prefix, no closed-vocabulary role required -- symbols[0] leaf is payload_center
+    reply["terminations"][0]["name"] = "shelf_reached_after_payload_center"
     scaffold = scaffold_loop._build_candidate(
         reply,
         "cheap",
@@ -365,8 +422,7 @@ def test_name_anchoring_rejects_a_name_not_ending_in_its_own_leaf_symbol() -> No
         parent_id=None,
         motivating_batch_id=None,
     )
-    with pytest.raises(NamingConstraintError, match="payload_center"):
-        _check_name_anchoring(scaffold)
+    _check_name_anchoring(scaffold)  # must not raise
 
 
 def test_unanchored_name_reply_aborts_at_compile_via_the_real_loop() -> None:

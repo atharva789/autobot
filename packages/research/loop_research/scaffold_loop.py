@@ -52,45 +52,82 @@ from packages.research.loop_research.symbols import SymbolSyntaxError, parse_sym
 
 
 class NamingConstraintError(ValueError):
-    """Increment 2026-12-04: a reward term's or termination's ``name`` must end in the leaf
-    entity name of its own ``symbols[0]``. A naming-format rejection, not a compile failure in
-    the MuJoCo sense -- grouped into ``_SCAFFOLD_COMPILE_ERRORS`` below so it takes the same
-    repair-retry path (``_REPAIR_PROMPT``) as any other reason a revision doesn't stick."""
+    """A reward term's or termination's ``name`` fails its naming-anchor rule. A naming-format
+    rejection, not a compile failure in the MuJoCo sense -- grouped into
+    ``_SCAFFOLD_COMPILE_ERRORS`` below so it takes the same repair-retry path
+    (``_REPAIR_PROMPT``) as any other reason a revision doesn't stick.
+
+    Terminations: 2026-12-04's rule, unchanged -- ``name`` must END with the leaf entity name of
+    ``symbols[0]``. Reward terms: tightened by 2026-12-06 -- ``name`` must equal, exactly,
+    ``f"{role}__{leaf}"`` with ``role`` drawn from a small closed vocabulary
+    (``_REWARD_TERM_ROLE_TOKENS``), because 2026-12-04's suffix-only rule left `term_names`
+    (G2/G3's largest-weighted `D` component) free to vary on an unconstrained free-form prefix
+    (specs/012-.../increments/2026-12-06-closed-vocabulary-reward-term-naming.md)."""
+
+
+_REWARD_TERM_ROLE_TOKENS: tuple[str, ...] = (
+    "progress",
+    "effort",
+    "stability",
+    "contact",
+    "safety",
+    "smoothness",
+    "alignment",
+    "bonus",
+)
 
 
 # Every exception a model-authored scaffold can legitimately trigger while compiling against a
 # schema: an unresolvable/malformed symbol (CompilationError, SymbolSyntaxError), an expression
 # using anything outside the whitelisted grammar (ExpressionError, e.g. a function name not in
-# {abs, clamp, max, min}), or a name not anchored to its own first symbol (NamingConstraintError,
-# increment 2026-12-04). All are `ValueError` subclasses but siblings of each other, not a shared
-# parent -- catching only `CompilationError` here missed `ExpressionError` outright and crashed
-# the loop instead of recording "revision N failed to compile" (found running this live: a reply
-# used a function name outside expr.py's whitelist).
+# {abs, clamp, max, min}), or a name that fails its naming-anchor rule (NamingConstraintError,
+# increments 2026-12-04/2026-12-06). All are `ValueError` subclasses but siblings of each other,
+# not a shared parent -- catching only `CompilationError` here missed `ExpressionError` outright
+# and crashed the loop instead of recording "revision N failed to compile" (found running this
+# live: a reply used a function name outside expr.py's whitelist).
 _SCAFFOLD_COMPILE_ERRORS = (CompilationError, ExpressionError, SymbolSyntaxError, NamingConstraintError)
 
 
 def _check_name_anchoring(candidate: TrainingScaffold) -> None:
-    """Increment 2026-12-04 (specs/012-.../increments/2026-12-04-symbol-anchored-term-naming.md):
-    reject a candidate whose reward-term or termination ``name`` does not end in the leaf entity
-    name of its own ``symbols[0]``. Purely a naming-format check -- does not touch
-    `expression`/`predicate` semantics, weights, or which symbols a term may reference."""
+    """specs/012-.../increments/{2026-12-04-symbol-anchored-term-naming,
+    2026-12-06-closed-vocabulary-reward-term-naming}.md. Purely a naming-format check -- does not
+    touch `expression`/`predicate` semantics, weights, or which symbols a term may reference.
 
-    for label, entries in (
-        ("reward term", candidate.reward_terms),
-        ("termination", candidate.terminations),
-    ):
-        for entry in entries:
-            if not entry.symbols:
-                continue  # unreachable in practice: construction requires >=1 symbol per entry
-            try:
-                leaf = parse_symbol(entry.symbols[0]).entity
-            except SymbolSyntaxError:
-                continue  # a malformed symbol is reported by the compile step itself, not here
-            if not entry.name.endswith(leaf):
-                raise NamingConstraintError(
-                    f"{label} name {entry.name!r} must end in {leaf!r}, the leaf entity of its "
-                    f"own first symbol ({entry.symbols[0]!r}) -- increment 2026-12-04"
-                )
+    Reward terms (2026-12-06, tightening 2026-12-04): ``name`` must equal, exactly,
+    ``f"{role}__{leaf}"`` with ``role`` one of ``_REWARD_TERM_ROLE_TOKENS`` and ``leaf`` the leaf
+    entity of ``symbols[0]``.
+
+    Terminations (2026-12-04, unchanged): ``name`` must END with the leaf entity of
+    ``symbols[0]``. Left looser deliberately -- `structural_diff.py`'s `term_names()` reads only
+    `scaffold.reward_terms`, so a termination's exact name has no effect on `D` and tightening it
+    further would be scope with no corresponding effect on the metric."""
+
+    for entry in candidate.reward_terms:
+        if not entry.symbols:
+            continue  # unreachable in practice: construction requires >=1 symbol per entry
+        try:
+            leaf = parse_symbol(entry.symbols[0]).entity
+        except SymbolSyntaxError:
+            continue  # a malformed symbol is reported by the compile step itself, not here
+        if entry.name not in {f"{role}__{leaf}" for role in _REWARD_TERM_ROLE_TOKENS}:
+            raise NamingConstraintError(
+                f"reward term name {entry.name!r} must equal '<role>__{leaf}' exactly, with "
+                f"<role> one of {_REWARD_TERM_ROLE_TOKENS} -- increment 2026-12-06 "
+                f"(symbols[0]={entry.symbols[0]!r})"
+            )
+
+    for entry in candidate.terminations:
+        if not entry.symbols:
+            continue  # unreachable in practice: construction requires >=1 symbol per entry
+        try:
+            leaf = parse_symbol(entry.symbols[0]).entity
+        except SymbolSyntaxError:
+            continue  # a malformed symbol is reported by the compile step itself, not here
+        if not entry.name.endswith(leaf):
+            raise NamingConstraintError(
+                f"termination name {entry.name!r} must end in {leaf!r}, the leaf entity of its "
+                f"own first symbol ({entry.symbols[0]!r}) -- increment 2026-12-04"
+            )
 from packages.research.loop_research.scaffold import (
     ModelTier,
     Provenance,
@@ -170,11 +207,21 @@ of four will fail to compile and the whole revision will be discarded. If you ne
 or a power, restructure the expression to avoid it (e.g. compare squared distances instead of
 taking a square root).
 
-Naming rule: every reward term's and termination's "name" must END with the leaf entity name of
-its own first listed "symbols" entry (symbols[0]) -- e.g. symbols[0]="site.shelf_target.pos.z"
-has leaf entity "shelf_target", so a valid name is "progress_shelf_target" or
-"lift__shelf_target" (any prefix you choose, joined to that exact leaf). A name that does not end
-this way will fail to compile and the whole revision will be discarded."""
+Naming rule for reward terms: every reward term's "name" must equal, EXACTLY, "<role>__<leaf>"
+where <leaf> is the leaf entity name of its own first listed "symbols" entry (symbols[0]) -- e.g.
+symbols[0]="site.shelf_target.pos.z" has leaf entity "shelf_target" -- and <role> is ONE of these
+eight fixed tokens, chosen for whichever best describes what the term is doing: "progress",
+"effort", "stability", "contact", "safety", "smoothness", "alignment", "bonus". No other prefix,
+suffix, or separator is allowed. Valid: "progress__shelf_target". Invalid: "lift_shelf_target"
+(role not in the list), "progress_shelf_target" (wrong separator, must be a double underscore),
+"progress__shelf_target_zone" (extra text after the leaf). A reward term name that does not match
+this exactly will fail to compile and the whole revision will be discarded.
+
+Naming rule for terminations: every termination's "name" must END with the leaf entity name of its
+own first listed "symbols" entry (symbols[0]) -- e.g. "success_shelf_target" or
+"shelf_target_reached" (any prefix you choose, joined to that exact leaf; no fixed vocabulary
+required here). A termination name that does not end this way will fail to compile and the whole
+revision will be discarded."""
 
 _INITIAL_PROMPT = """You are designing an RL training scaffold for one specific robot.
 
