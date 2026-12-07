@@ -25,7 +25,7 @@ tau_source: .runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json
 tau: 0.0278
 change:
   file: packages/research/loop_research/scaffold_loop.py
-  status: not yet written
+  status: implemented
   description: >
     Replace the reward-term naming rule's suffix-only check with an exact-equality check: a
     reward term's "name" must equal f"{role}__{leaf}" exactly, where "leaf" is the leaf entity of
@@ -51,7 +51,16 @@ refutes_if: >
   under ~3x tau, OR the repair-retry rate from naming collisions is high enough that scaffolds
   routinely fail to produce compiling output within max_compile_retries.
 cost_estimate_usd: 0.0
+executed: 2026-12-07
+result_run: .runs/loop_research/2026-12-07T14-28-58Z_increment-2026-12-06-recheck_8ef9db/run.json
+outcome: confirms_if
 note: >
-  Not yet run; not yet implemented. Proposed 2026-12-06, same propose/execute split 2026-11-09's,
-  2026-12-02's, and 2026-12-04's manifests used. This manifest records the proposal for whichever
-  runner picks it up first.
+  Proposed 2026-12-06, implemented and rechecked 2026-12-07 (same propose/execute split
+  2026-11-09's, 2026-12-02's, and 2026-12-04's manifests used). Result: confirmed -- the
+  |term_names - symbol_set| gap narrowed by >=0.05 on 3/4 permutation classes versus 2026-12-05's
+  committed baseline (link_scaled +0.1497, limits_altered +0.1804, dof_removed +0.4112;
+  topology_swapped widened by -0.1386, the one class §5 of the increment anticipated could stay
+  volatile), and every class's D still cleared tau by >=14x. 0 repair rounds triggered by the new
+  naming check across all five loop calls. Full detail in the increment's own §8. This manifest's
+  original motivating_observation/confirms_if/refutes_if fields above are left untouched as the
+  historical record of what was proposed.

@@ -1,8 +1,8 @@
 # Increment 2026-12-06 — closed-vocabulary reward-term naming (anchor the whole name, not just the suffix)
 
-**Status:** proposed, not implemented. Queued as `experiments/queue/2026-12-06.yaml` for a future
-firing to pick up, same propose/execute split `2026-11-09`/`2026-12-02`/`2026-12-04` used. Scored
-against `contracts/eval-contract.md`'s rubric in §4 below.
+**Status:** implemented and rechecked 2026-12-07 — **confirmed** against this increment's own
+pre-registered §4 criteria. See §6. Scored against `contracts/eval-contract.md`'s rubric in §4
+below (scoring unchanged; written before implementation).
 
 **Why today is a research day.** Build order (`plan.md` §7) is still 7/8; step 8 remains externally
 blocked on `evals/policy_synthesis/holdout/`, which still holds only its placeholder `README.md`
@@ -156,3 +156,69 @@ All dimensions ≥ 3 — queued, not discarded.
 - Not implemented as of 2026-12-06. `_check_name_anchoring`'s exact-equality variant and the
   updated `_SYMBOL_GRAMMAR` text do not exist yet; this increment and
   `experiments/queue/2026-12-06.yaml` are what let a future firing implement and run it.
+
+## 8. Outcome (2026-12-07 recheck)
+
+Implemented exactly as scoped in §2: `_check_name_anchoring` (`scaffold_loop.py`) now requires a
+reward term's `name` to equal `f"{role}__{leaf}"` exactly, `role` one of the eight tokens in
+`_REWARD_TERM_ROLE_TOKENS`, `leaf` the leaf entity of `symbols[0]`. Terminations keep the
+2026-12-04 suffix-only rule, unchanged. `_SYMBOL_GRAMMAR`'s naming paragraph updated so all three
+prompts carry the new rule. 5 new tests added to `tests/test_loop_research_step7.py`
+(acceptance across all eight roles; rejection of a free-form prefix that still ends in the right
+leaf — the exact case 2026-12-04's rule would have wrongly accepted; rejection of wrong
+separator / trailing text; confirmation that termination naming is unchanged) —
+114/114 `packages/research/loop_research` tests pass.
+
+Ran `increment_2026_12_06_recheck.py` (new script, mirrors `increment_2026_12_04_recheck.py`'s
+structure — that script is 2026-12-04's own evidence and stays reproducible as committed) against
+the live local `claude-code`/haiku substitute provider, same `_CONFIG_G2` (seed 11, 4
+episodes/batch, 60-step budget) every prior G2 recheck on this increment chain has used. Compared
+each class's `|term_names − symbol_set|` gap against **2026-12-05's own committed values**, read
+live from that run's `run.json` at runtime (`gap_2026_12_05` below), never hand-copied:
+
+| Class | gap 2026-12-05 | gap today | improvement | D | D/τ |
+| --- | --- | --- | --- | --- | --- |
+| `link_scaled` | 0.3163 | 0.1666 | **+0.1497** | 0.4788 | 17.2× |
+| `limits_altered` | 0.2778 | 0.0974 | **+0.1804** | 0.7069 | 25.4× |
+| `dof_removed` | 0.4945 | 0.0833 | **+0.4112** | 0.6317 | 22.7× |
+| `topology_swapped` | 0.2273 | 0.3659 | −0.1386 | 0.3945 | 14.2× |
+
+(τ = 0.0278, from `.runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json`.)
+
+**Result: confirmed.** 3 of 4 classes (`link_scaled`, `limits_altered`, `dof_removed`) narrowed by
+well over this run's own stated "materially smaller" bar (≥ 0.05) — meeting the §4 confirmation
+condition ("at least three of the four classes"). Every class's `D` clears τ by at least 14.2×,
+far above the 3× floor. `repair_rounds_total` was 0 across all five loop calls (the baseline plus
+four mutants): §3's within-scaffold role/leaf collision risk did not manifest on this run — no
+candidate was rejected by `_check_name_anchoring` and sent through a repair round, so the retry-rate
+condition in §4's confirms_if is trivially satisfied here (though a single run of 5 calls is not
+strong evidence the collision risk never bites; see "scope limits" below).
+
+`topology_swapped` moved the *wrong* direction (gap widened by 0.1386). This is the one class §5
+anticipated could remain volatile: reparenting a subtree doesn't force a particular role choice,
+so two independent calls both describing (for instance) a stability-related term about the same
+reparented body can still legitimately disagree on which of the eight roles fits best, and that
+disagreement alone moves `term_names` independent of `symbol_set`. This is exactly the residual
+"genuine role-choice ambiguity" §5 named up front as expected to persist, not a sign the change is
+wrong — three of four classes still moved sharply in the predicted direction, and no class's
+margin over τ is anywhere close to being at risk (the lowest, `topology_swapped` itself, is still
+14.2×).
+
+**Scope limits, stated plainly, matching 2026-12-04/2026-12-05's own practice:**
+
+- One seed (11), one config (`_CONFIG_G2`), one schema (`dev-a`'s four permutations) — not a
+  reliability claim across seeds or schemas. `dev-b` and the G3 cross-body arm are unaffected by
+  this change's test and were not re-run (same scope as `increment_2026_12_04_recheck.py`).
+- The §3 within-scaffold collision risk is measured as "0 repairs in this one run," not resolved
+  or stress-tested; a run with more reward terms per scaffold, or a schema with more same-leaf
+  candidate terms, could still surface it. Still named as an open operational watch item, not
+  closed by this recheck.
+- No gate, τ, or diff-formula code touched — `structural_diff.py`'s functions are called
+  read-only, exactly as in the two prior rechecks in this chain.
+
+Committed verbatim as
+[`2026-12-07T14-28-58Z_increment-2026-12-06-recheck_8ef9db/run.json`](../../../.runs/loop_research/2026-12-07T14-28-58Z_increment-2026-12-06-recheck_8ef9db/run.json)
+(new directory, nothing in `.runs/` overwritten). `experiments/queue/2026-12-06.yaml`'s
+`change.status` updated to `implemented` with `executed`/`result_run`/`outcome` fields added to
+the manifest itself (its historical `motivating_observation`/`confirms_if`/`refutes_if` fields
+left untouched, same convention 2026-12-05 used for 2026-12-04's manifest).
