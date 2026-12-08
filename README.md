@@ -100,8 +100,13 @@ placeholder `README.md`, flagged above. PR #6 checked live: draft, `mergeable_st
 No push notification sent: nothing changed on the PR-backlog / bootstrap-staleness front since
 2026-12-06's surfaced finding beyond the day count, and today's result is a routine proposal, not
 a gate failure, a blocker, or a tooling failure — re-notifying for unchanged facts would be the
-"routine re-paging" prior entries warned against. See `routines/registry.md` for the full
-reasoning.
+"routine re-paging" prior entries warned against.
+
+Posting the PR comment above reproduced a previously-unexplained bug from 2026-12-03: `gh api
+... -f body=@file` posts the literal string `@/tmp/....md`, not the file's contents, because
+`-f`/`--raw-field` never dereferences `@file` (only `-F`/`--field` does). Caught by reading the
+comment back, root-caused, fixed with a `PATCH`, verified, and logged in "Known issues" so it
+doesn't recur a third time. See `routines/registry.md` for the full reasoning.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
