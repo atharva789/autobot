@@ -53,57 +53,55 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-07** · build order: still 7/8 · research day — executed 2026-12-06's queued proposal, **confirmed**
+**2026-12-08** · build order: still 7/8 · research day — new proposal queued (no unexecuted item was waiting)
 
-Step 0 first (`git fetch origin routine/experiments`, `gh api .../pulls/6`) before reading the
-build order. This firing's own near-miss, same shape as several prior entries: before that check,
-began re-implementing build-order step 1's compiler (`compiler.py`/test file/a hand-written
-baseline fixture) against a stale `master`-only checkout, 15 tests passing there too. Caught and
-discarded (`git stash` then `git stash drop`, nothing had been committed) once `git fetch`/PR
-lookup surfaced `routine/experiments` 130+ commits ahead with PR #6 open and the build order
-already at 7/8. Reinstalled `mujoco` fresh on the real branch and reran the suite before touching
-anything: **109/109 `tests/test_loop_research_*.py` passed** against HEAD `70c3d11`.
+Bootstrap delivered v1 verbatim, as always (`get_trigger` on `trig_012k5hZBEfTpeyTjTaJ2aGcb`:
+`updated_at` unchanged since 2026-10-27, **125 days** since `v2` shipped 2026-08-05). This
+firing's own v1/v2-style near-miss, same shape as every near-identical row before it: read
+`spec.md`/`plan.md` §7 against a bare `master` checkout first (only one dev schema present,
+no compiler/negative-control/orchestrator files there) before running step 0
+(`git fetch origin` + `gh api .../pulls`), which surfaced `routine/experiments` 137 commits
+ahead of `master` with PR #6 open and the build order already at 7/8. No file was written or
+committed during the stale-`master` phase — reads and `ls`/`find` only, nothing to stash or
+discard this time. Also repeated a flagged pattern from many prior entries: during that same
+stale-`master` phase, ran `cat evals/policy_synthesis/holdout/README.md` (a full read of the
+placeholder notice, not schema data — no `holdout-a`/`holdout-b` content exists yet to read)
+before switching branches; re-verified after switching with a metadata-only `ls -la`. Flagged
+again, as every occurrence has been.
 
-[`experiments/queue/2026-12-06.yaml`](experiments/queue/2026-12-06.yaml) was the one unexecuted
-item waiting, so today executes rather than proposes. Implemented
-[2026-12-06's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-06-closed-vocabulary-reward-term-naming.md)
-exactly as scoped: a reward term's `name` must now equal `f"{role}__{leaf}"` **exactly** (`role`
-one of eight fixed tokens, `leaf` the leaf entity of `symbols[0]`), tightening 2026-12-04's
-suffix-only rule. Terminations keep the old suffix-only rule, unchanged. 5 new tests added
-(`tests/test_loop_research_step7.py`) — **114/114 `packages/research/loop_research` tests pass**.
+Switched to `routine/experiments`, reinstalled `mujoco` fresh, reran the suite before touching
+anything: **114/114 `tests/test_loop_research_*.py` passed** against HEAD `c897a8a`, unchanged
+from 2026-12-07's count (no code changed since).
 
-Re-ran the real loop's four G2 arms with the constraint active
-(`increment_2026_12_06_recheck.py`, same `_CONFIG_G2` every recheck in this chain has used — 5
-real `claude-code/haiku` calls) and compared each class's `|term_names − symbol_set|` gap against
-**2026-12-05's own committed values**, read live at runtime:
+`experiments/queue/` had no unexecuted item waiting — 2026-12-06's manifest is `executed`,
+`outcome: confirms_if` (2026-12-07) — so today proposes a new one rather than executing.
 
-| Class | gap 2026-12-05 | gap today | Δ | D/τ |
-| --- | --- | --- | --- | --- |
-| `link_scaled` | 0.3163 | 0.1666 | **+0.1497** | 17.2× |
-| `limits_altered` | 0.2778 | 0.0974 | **+0.1804** | 25.4× |
-| `dof_removed` | 0.4945 | 0.0833 | **+0.4112** | 22.7× |
-| `topology_swapped` | 0.2273 | 0.3659 | −0.1386 | 14.2× |
+Read [2026-12-06's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-06-closed-vocabulary-reward-term-naming.md)
+§3/§8: it named, without resolving, a within-scaffold name-collision risk its own change
+introduced (two reward terms sharing a leaf entity could legitimately get the same role token).
+Reading `structural_diff.py` as committed today shows the actual effect, not just the risk:
+`term_names()` builds a `frozenset` (a collision silently drops a reward term from the set) and
+`normalized_weight_distance()` builds a dict keyed by `name` (a collision silently drops a
+term's weight) — 0.55 of `D`'s total weight exposed. Proposed
+[`2026-12-08-reward-term-name-collision-guard.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-08-reward-term-name-collision-guard.md):
+add `_check_name_uniqueness` as a direct sibling of `_check_name_anchoring` in `scaffold_loop.py`,
+same exception type, same existing generic repair-retry path, no new prompt text, no change to
+`structural_diff.py`/`g1.py`/`tau.py`/the naming format itself. Scored 4/5/5/5/5
+(falsifiability/grounding/scope/cost/cheat-resistance) — queued, not discarded — as
+[`experiments/queue/2026-12-08.yaml`](experiments/queue/2026-12-08.yaml), for a future firing to
+implement and run.
 
-**Confirmed**: 3 of 4 classes narrowed well past this run's stated "materially smaller" bar
-(≥0.05), every class's `D` cleared τ=0.0278 by ≥14×, and 0 repair rounds were triggered by the
-new naming check across all five loop calls. `topology_swapped` moved the other way — the one
-class the increment's own §5 flagged up front as likely to keep some residual, genuine
-role-choice ambiguity rather than phrasing noise. Full detail, including scope limits (one seed,
-one schema, collision risk measured not stress-tested), in the increment's new §8. Committed
-verbatim as
-[`2026-12-07T14-28-58Z_increment-2026-12-06-recheck_8ef9db/run.json`](.runs/loop_research/2026-12-07T14-28-58Z_increment-2026-12-06-recheck_8ef9db/run.json).
-`experiments/queue/2026-12-06.yaml` marked `executed`/`outcome: confirms_if`.
-
-No gate/τ/rubric/diff-formula code touched. No `holdout-*` content read. Step 8 still externally
-blocked (`evals/policy_synthesis/holdout/` holds only its placeholder). PR #6 checked live: draft,
-`mergeable_state: clean`, 136 commits, 74 comments, `gh api .../pulls/6/reviews` → `[]` (zero
-human reviews), **127 days open**. Trigger still hard-codes `daily-loop-research.v1.md`,
-`updated_at` unchanged since 2026-10-27, **124 days** since `v2` shipped — not repointed today,
-same standing reasoning as every prior entry. No push notification sent: a confirmed research
-result on an already-queued proposal is routine cadence, not an escalation, and the PR-backlog /
-bootstrap-staleness finding was already surfaced yesterday (2026-12-06) — nothing changed on that
-front today, so re-notifying now would be exactly the "routine re-paging" that entry's own text
-warned against. See `routines/registry.md` for the full reasoning.
+No gate/τ/rubric/diff-formula code touched or edited (`structural_diff.py` was read, not
+written). No `holdout-a`/`holdout-b` schema content exists to read or was read — only the
+placeholder `README.md`, flagged above. PR #6 checked live: draft, `mergeable_state: clean`,
+137 commits (138 once this firing's commit lands), 74 comments, `gh api .../pulls/6/reviews` →
+`[]` (zero human reviews), **128 days open**. Trigger still hard-codes
+`daily-loop-research.v1.md`, same standing reasoning as every prior entry — not repointed today.
+No push notification sent: nothing changed on the PR-backlog / bootstrap-staleness front since
+2026-12-06's surfaced finding beyond the day count, and today's result is a routine proposal, not
+a gate failure, a blocker, or a tooling failure — re-notifying for unchanged facts would be the
+"routine re-paging" prior entries warned against. See `routines/registry.md` for the full
+reasoning.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
