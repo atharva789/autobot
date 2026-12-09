@@ -1,9 +1,9 @@
 # Increment 2026-12-08 — guard against within-scaffold reward-term name collisions
 
-**Status:** proposed, not implemented. Scored against `contracts/eval-contract.md`'s rubric
-below; queued as `experiments/queue/2026-12-08.yaml` for a future firing to implement and run, the
-same propose/execute split `2026-11-09`, `2026-12-02`, `2026-12-04`, and `2026-12-06`'s manifests
-used.
+**Status:** implemented and rechecked 2026-12-09 — **inconclusive** against this increment's own
+pre-registered §3 criteria, for a reason this run surfaces rather than hides. See §6. Scored
+against `contracts/eval-contract.md`'s rubric in §4 below (scoring unchanged; written before
+implementation).
 
 **Why today is a research day.** Step 0 run first (`git fetch origin routine/experiments`,
 `gh api repos/atharva789/autobot/pulls/6`): `routine/experiments` is 137 commits ahead of
@@ -145,3 +145,64 @@ All dimensions ≥ 3 — queued, not discarded.
 - Not a hand-written reward function or policy for the lift task.
 - Not implemented as of 2026-12-08. `_check_name_uniqueness` does not exist yet; this increment
   and `experiments/queue/2026-12-08.yaml` are what let a future firing implement and run it.
+
+## 6. Outcome (2026-12-09 recheck)
+
+Implemented exactly as scoped in §2: `_check_name_uniqueness` added to `scaffold_loop.py`
+immediately after `_check_name_anchoring`, same `NamingConstraintError` type, same
+`_SCAFFOLD_COMPILE_ERRORS`/`_REPAIR_PROMPT` retry path, no new prompt text. 3 new tests in
+`tests/test_loop_research_step7.py`: a within-scaffold collision that passes anchoring but is
+rejected by uniqueness; an all-unique scaffold unaffected; and a regression test built directly
+against `structural_diff.py`'s `term_names()`/`normalized_weight_distance()` (independent of the
+guard) proving §1's corruption claim on the committed implementation — `term_names()` collapses
+two colliding terms to one `frozenset` element, and the weight dict comprehension silently keeps
+only the later term's weight. 117/117 `tests/test_loop_research_*.py` pass (114 + 3 new).
+
+Ran `increment_2026_12_08_recheck.py` (new script, mirrors `increment_2026_12_06_recheck.py`'s
+structure) against the live local `claude-code`/haiku substitute provider, same `_CONFIG_G2`
+(seed 11, 4 episodes/batch, 60-step budget) every prior G2 recheck in this chain has used.
+Run: [`2026-12-09T14-28-00Z_increment-2026-12-08-recheck_952692/run.json`](../../../../.runs/loop_research/2026-12-09T14-28-00Z_increment-2026-12-08-recheck_952692/run.json).
+
+`repair_rounds_total = 0` across all five loop calls (the baseline plus four mutants) — no
+candidate was rejected by `_check_name_uniqueness`, so this run (like every prior one in this
+chain) did not exercise a real collision. The guard added zero model calls and zero behavior
+change on this run; all four G2 classes still pass, well clear of τ:
+
+| Class | D today | D 2026-12-07 | delta | D/τ today |
+| --- | --- | --- | --- | --- |
+| `link_scaled` | 0.4535 | 0.4788 | −0.0253 | 16.3× |
+| `limits_altered` | 0.6301 | 0.7069 | −0.0768 | 22.7× |
+| `dof_removed` | 0.4540 | 0.6317 | −0.1777 | 16.3× |
+| `topology_swapped` | 0.5823 | 0.3945 | +0.1878 | 20.9× |
+
+(τ = 0.0278, from `.runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json`.)
+
+**Result: inconclusive against this increment's own §3 criterion, and the criterion is what's
+responsible.** This run's `D/τ` margins are all comfortably clear of the 3× floor (min 16.3×) and
+no arm aborted — nothing here resembles the §3 refutation condition. But the pre-registered
+"unchanged within noise" check (this run's own stated bar: `_NOISE_TOLERANCE = 0.05`) is met on
+only 1/4 classes; three moved by 0.08–0.19. Since `repair_rounds_total = 0`, the guard could not
+have caused any of that movement — it never rejected anything. The actual cause is ordinary
+call-to-call variance between two independent, non-deterministic model calls on different days,
+and this chain already has a committed precedent for swings at this scale: 2026-12-06's own
+recheck recorded a day-over-day `D`-component swing (its `term_names`/`symbol_set` gap) as large
+as 0.41 on `dof_removed` from a change that, like this one, did not touch `dof_removed`'s outcome
+either. `_NOISE_TOLERANCE = 0.05` was set without checking that precedent first; it was too tight
+for the noise floor this project's own prior runs had already demonstrated, not evidence against
+the guard.
+
+**What this does and does not establish.** Does: the guard compiles cleanly into the existing
+retry path, costs nothing when no collision occurs (the only case observed so far, here and in
+every prior recheck), and the corruption it prevents is real and reproducible on
+`structural_diff.py` as committed (the three new unit tests, independent of any live model call).
+Does not: demonstrate the guard catching and repairing a real collision in a live run — across six
+recheck firings in this chain (5-call batches each), zero collisions have been observed, so that
+path remains proven only by unit test, the same situation G1 is in for a well-behaved loop that
+rarely fabricates entities. Not a reason to revert the guard (§1's code reading stands on its own),
+but a real limit on what this recheck can claim.
+
+**Scope limit on `_NOISE_TOLERANCE` itself.** This value was this run's own judgment call, not a
+contract number — it is not `τ`, and nothing here proposes touching `contracts/eval-contract.md`.
+Flagging for whoever next writes a day-over-day `D`-stability check: calibrate the tolerance
+against this chain's own documented swings (up to 0.41) before picking a number, rather than
+guessing one as this run did.

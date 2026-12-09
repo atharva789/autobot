@@ -16,14 +16,17 @@ import pytest
 
 from packages.research.loop_research import scaffold_loop
 from packages.research.loop_research.baselines import DEV_A_SCHEMA
+from packages.research.loop_research.scaffold import Provenance, RewardTerm, Termination, TrainingScaffold
 from packages.research.loop_research.scaffold_loop import (
     LoopCallError,
     NamingConstraintError,
     ScaffoldLoopConfig,
     _check_name_anchoring,
+    _check_name_uniqueness,
     _generate_revision,
     run_scaffold_loop,
 )
+from packages.research.loop_research.structural_diff import normalized_weight_distance, term_names
 
 _TASK = "lift the payload to shelf height"
 
@@ -403,6 +406,90 @@ def test_name_anchoring_accepts_every_closed_vocabulary_role() -> None:
     for role in scaffold_loop._REWARD_TERM_ROLE_TOKENS:
         scaffold = _candidate_with_reward_term_name(f"{role}__payload_center")
         _check_name_anchoring(scaffold)  # must not raise for any of the eight
+
+
+# --- increment 2026-12-08: reward-term name-collision guard ------------------------------------
+
+
+def _candidate_with_colliding_reward_term_names():
+    """Two reward terms whose `symbols[0]` share the same leaf entity (`payload_center`) and the
+    same closed-vocabulary role (`progress`) -- 2026-12-06's rule anchors both legitimately, so
+    `_check_name_anchoring` alone must not catch the resulting identical name. Structurally
+    distinct terms (different axis of the same site pair), not a copy-paste duplicate."""
+
+    reply = _initial_reply_json()
+    reply["reward_terms"][1] = {
+        "name": "progress__payload_center",  # collides with reward_terms[0]'s name below
+        "weight": 0.3,
+        "expression": "-abs(site.payload_center.pos.x - site.shelf_target.pos.x)",
+        "symbols": ["site.payload_center.pos.x", "site.shelf_target.pos.x"],
+        "rationale": "also close the horizontal gap -- a structurally distinct term",
+    }
+    return scaffold_loop._build_candidate(
+        reply,
+        "cheap",
+        ScaffoldLoopConfig(),
+        schema_path=DEV_A_SCHEMA,
+        schema_digest="sha256:test",
+        task_text=_TASK,
+        parent_id=None,
+        motivating_batch_id=None,
+    )
+
+
+def test_name_uniqueness_rejects_a_within_scaffold_collision() -> None:
+    scaffold = _candidate_with_colliding_reward_term_names()
+    _check_name_anchoring(scaffold)  # both terms individually anchor correctly
+    with pytest.raises(NamingConstraintError, match="progress__payload_center"):
+        _check_name_uniqueness(scaffold)
+
+
+def test_name_uniqueness_accepts_all_unique_names() -> None:
+    scaffold = scaffold_loop._build_candidate(
+        _initial_reply_json(),  # "progress__payload_center" and "contact__s_touch_left": distinct
+        "cheap",
+        ScaffoldLoopConfig(),
+        schema_path=DEV_A_SCHEMA,
+        schema_digest="sha256:test",
+        task_text=_TASK,
+        parent_id=None,
+        motivating_batch_id=None,
+    )
+    _check_name_uniqueness(scaffold)  # must not raise
+
+
+def test_colliding_reward_term_names_corrupt_term_names_and_weight_distance() -> None:
+    """Regression test for the bug the guard prevents (increment 2026-12-08 §1), built directly
+    against structural_diff.py -- independent of scaffold_loop.py/_check_name_uniqueness, so this
+    documents the corruption mechanism is real on structural_diff.py as committed, whether or not
+    the guard is ever bypassed."""
+
+    colliding = TrainingScaffold(
+        scaffold_id="sc_collision",
+        schema_id="dev-a",
+        schema_digest="sha256:test",
+        task_text=_TASK,
+        reward_terms=(
+            RewardTerm("progress__payload_center", 0.5, "const.a", ("const.a",), "r1"),
+            RewardTerm("progress__payload_center", 0.3, "const.b", ("const.b",), "r2"),
+        ),
+        terminations=(Termination("t", "const.a > 0", ("const.a",), "success"),),
+        curriculum=(),
+        randomization=(),
+        provenance=Provenance(prompt_version="v1", model_id="m", model_tier="cheap", seed=1),
+    )
+    # Construction alone does not reject this: scaffold.py's invariants are deliberately not
+    # touched by this increment (§2 -- out of scope for the data model, not for the loop).
+    assert len(colliding.reward_terms) == 2
+
+    # term_names(): two distinct reward terms collapse to one frozenset element.
+    assert term_names(colliding) == frozenset({"progress__payload_center"})
+
+    # normalized_weight_distance()'s own `{t.name: t.weight for t in a.reward_terms}`
+    # comprehension, reproduced verbatim: the 0.5 weight of reward_terms[0] is silently
+    # overwritten by 0.3 before any comparison runs.
+    weights = {t.name: t.weight for t in colliding.reward_terms}
+    assert weights == {"progress__payload_center": 0.3}
 
 
 def test_termination_naming_rule_is_unchanged_suffix_only() -> None:

@@ -59,3 +59,19 @@ refutes_if: >
   max_compile_retries (indicating the eight-token vocabulary is too small for this task class and
   needs human-reviewed revision, not a retry-path fix).
 cost_estimate_usd: 0.0
+executed: 2026-12-09
+result_run: .runs/loop_research/2026-12-09T14-28-00Z_increment-2026-12-08-recheck_952692/run.json
+outcome: inconclusive
+note: >
+  Proposed 2026-12-08, implemented and rechecked 2026-12-09 (same propose/execute split
+  2026-11-09's, 2026-12-02's, 2026-12-04's, and 2026-12-06's manifests used). Result:
+  inconclusive, and the recheck's own day-over-day "D unchanged within noise" criterion is what's
+  responsible, not the guard -- repair_rounds_total=0 across all five loop calls (no collision
+  occurred, so the guard could not have moved anything), yet 3/4 G2 classes' D moved by
+  0.08-0.19 versus 2026-12-07's committed values, past this run's own stated 0.05 tolerance. That
+  tolerance was set without checking this chain's own precedent (2026-12-06's recheck recorded a
+  0.41 day-over-day swing from an unrelated change), so it was too tight for this project's
+  documented noise floor. All four G2 classes still clear tau by >=16.3x; no arm aborted. Full
+  detail, including the corruption regression test (3 new tests, 117/117 passing), in the
+  increment's own §6. This manifest's original motivating_observation/confirms_if/refutes_if
+  fields above are left untouched as the historical record of what was proposed.

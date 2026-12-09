@@ -128,6 +128,31 @@ def _check_name_anchoring(candidate: TrainingScaffold) -> None:
                 f"termination name {entry.name!r} must end in {leaf!r}, the leaf entity of its "
                 f"own first symbol ({entry.symbols[0]!r}) -- increment 2026-12-04"
             )
+
+
+def _check_name_uniqueness(candidate: TrainingScaffold) -> None:
+    """specs/012-.../increments/2026-12-08-reward-term-name-collision-guard.md.
+
+    2026-12-06's closed-vocabulary rule left a risk it named but did not resolve: two reward terms
+    whose ``symbols[0]`` share the same leaf entity can legitimately receive the same role token
+    from ``_REWARD_TERM_ROLE_TOKENS``, producing an identical ``name`` on two structurally distinct
+    terms. `structural_diff.py`'s `term_names()` collapses that into one `frozenset` element and
+    `normalized_weight_distance()`'s `{t.name: t.weight ...}` dict comprehension silently keeps
+    only the last-written weight -- 0.55 of `D`'s total weight (0.40 + 0.15) exposed to a collision
+    this guard never lets reach compilation. Loop-level validation only: does not touch
+    `TrainingScaffold.__post_init__` (scaffold.py) or `structural_diff.py` itself -- see the
+    increment's §2 for why both are out of scope here."""
+
+    names = [t.name for t in candidate.reward_terms]
+    seen: set[str] = set()
+    for name in names:
+        if name in seen:
+            raise NamingConstraintError(
+                f"reward term name {name!r} is used by more than one reward term in this "
+                f"scaffold -- every reward term's name must be unique within the scaffold "
+                f"(increment 2026-12-08)"
+            )
+        seen.add(name)
 from packages.research.loop_research.scaffold import (
     ModelTier,
     Provenance,
@@ -459,6 +484,7 @@ def _produce_compiling_candidate(
         )
         try:
             _check_name_anchoring(candidate)
+            _check_name_uniqueness(candidate)
             compiled_factory = _dry_run_compile(candidate, model, entities, config)
             return candidate, compiled_factory, tier, calls, attempt
         except _SCAFFOLD_COMPILE_ERRORS as exc:
