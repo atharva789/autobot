@@ -53,56 +53,59 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-09** · build order: still 7/8 · research day — executed 2026-12-08's queued proposal (reward-term name-collision guard); outcome inconclusive
+**2026-12-10** · build order: still 7/8 · research day — new proposal queued (evidence-based revision stop)
 
-This firing repeated the v1/v2 near-miss itself, more fully than most prior occurrences: bootstrap
-delivered v1 verbatim, as always (the trigger's bootstrap pointer named
-`daily-loop-research.v1.md` with no step 0 — **126 days** since `v2` shipped 2026-08-05, still not
-repointed). Read `spec.md`/`plan.md` §7 against a bare `master` checkout and concluded step 1
-("`TrainingScaffold` schema and compiler-to-MuJoCo") was next — `master` had only one dev schema
-and no compiler. **Wrote a full duplicate** (`packages/research/loop_research/compiler.py`, a
-hand-written `dev-a` baseline fixture, 5 tests) before running step 0
-(`git fetch origin routine/experiments`, `gh api repos/.../pulls`), which surfaced
-`routine/experiments` 139 commits ahead of `master`, PR #6 open, build order already 7/8, under a
-long-established, incompatible module layout. Caught before any commit: `git stash push -u`, then
-`git checkout -B routine/experiments origin/routine/experiments`, then `git stash drop` once the
-duplicate was confirmed obsolete. No partial work leaked onto this branch. Logged here in full
-because this is the exact 2026-08-03/2026-08-05 failure mode `v2`'s step 0 exists to prevent,
-recurring again under a trigger that still delivers `v1`.
+Yet another occurrence of the same v1/v2 near-miss, same shape as every near-identical row before
+it: bootstrap delivered `daily-loop-research.v1.md` verbatim (confirmed live via `get_trigger` on
+`trig_012k5hZBEfTpeyTjTaJ2aGcb`: `updated_at` unchanged since 2026-10-27, **127 days** since `v2`
+shipped 2026-08-05, still not repointed). Read `spec.md`/`plan.md` §7 against a bare `master`
+checkout, concluded step 1 ("`TrainingScaffold` schema and compiler-to-MuJoCo") was next, and
+**wrote a full duplicate** — `packages/research/loop_research/{compiler.py,env.py}`, a
+hand-written `dev-a` baseline fixture, 14 tests, plus uncommitted edits to `README.md`/
+`registry.md`/`plan.md` — before running step 0 (`git fetch origin`, `gh api
+repos/.../pulls?state=open`), which surfaced `routine/experiments` 139 commits ahead of `master`,
+PR #6 open, build order already 7/8, under a long-established, incompatible module layout
+(`mujoco_compiler.py`/`scaffold.py`/`symbols.py`/`scaffold_loop.py`). Caught before any commit:
+`git stash push -u`, then `git checkout -B routine/experiments origin/routine/experiments`, then
+`git stash drop` once the duplicate was confirmed obsolete. No partial work leaked onto this
+branch. Logged in full because this is the same recurring failure mode `v2`'s step 0 exists to
+prevent, still happening under a trigger that has delivered `v1` for 127 days.
 
-Reinstalled `mujoco` fresh on `routine/experiments`, reran the suite before touching anything:
-**117/117 `tests/test_loop_research_*.py`** (114 existing + today's 3).
+Reinstalled `mujoco` (3.2.7, pinned) fresh on `routine/experiments`, reran the suite before
+touching anything: **117/117 `tests/test_loop_research_*.py`** pass against HEAD `e402d49`,
+unchanged from 2026-12-09's count. Build order confirmed still 7/8; step 8 still externally
+blocked on `evals/policy_synthesis/holdout/` (metadata listing only — still only the placeholder
+`README.md`, not reopened). `experiments/queue/` had no unexecuted item (2026-12-08's manifest is
+already `executed`/`outcome: inconclusive`), so today proposes rather than executes.
 
-`experiments/queue/2026-12-08.yaml` had an unexecuted proposal waiting (collision guard,
-`status: not yet written`) — so today executes it rather than proposing a new one. Implemented
-`_check_name_uniqueness` exactly as scoped: a direct sibling of `_check_name_anchoring` in
-`scaffold_loop.py`, same `NamingConstraintError`, same repair-retry path, called before
-`_dry_run_compile`. 3 new tests in `tests/test_loop_research_step7.py`: a within-scaffold
-collision that passes anchoring but is rejected by uniqueness; an all-unique scaffold unaffected;
-and a regression test against `structural_diff.py`'s own `term_names()`/
-`normalized_weight_distance()` proving the increment's corruption claim independent of the guard.
-
-Ran [`increment_2026_12_08_recheck.py`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-08-reward-term-name-collision-guard.md)
-against the live `claude-code`/haiku provider, same `_CONFIG_G2` every prior G2 recheck in this
-chain uses. **Result: inconclusive**, for a reason the run itself surfaces:
-`repair_rounds_total = 0` (no collision occurred — the guard could not have moved anything), yet
-3/4 G2 classes' `D` moved by 0.08–0.19 versus 2026-12-07's committed values, past this run's own
-0.05 "unchanged within noise" tolerance. That tolerance was picked without checking this chain's
-own precedent — 2026-12-06's recheck recorded a 0.41 day-over-day swing from an unrelated change
-— so it was too tight for this project's documented noise floor, not evidence against the guard.
-All four G2 classes still clear τ by ≥16.3× (τ = 0.0278); no arm aborted. Full numbers and
-reasoning in the increment's own §6. Evidence:
-[`run.json`](.runs/loop_research/2026-12-09T14-28-00Z_increment-2026-12-08-recheck_952692/run.json).
+Proposed [`2026-12-10-evidence-based-revision-stop.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-10-evidence-based-revision-stop.md):
+`run_scaffold_loop`'s revision loop (`scaffold_loop.py:567`) has no evidence-based stop — only the
+cost ceiling and a fixed `max_revisions` count end it, unlike tier escalation, which plan.md §5
+already treats as "a decision the loop makes and logs, not a fixed policy." Grounded in a
+repo-wide `grep` run today: every committed or live-run script sets `max_revisions` to 0 or 1
+(`step7_run.py`'s `_CONFIG_G2`/`_CONFIG_G3`, every `increment_2026_*_recheck.py` script);
+`ScaffoldLoopConfig`'s own default (`max_revisions=8`) has never been exercised. Reading
+`calls_by_tier` out of every committed `run.json` confirms the consequence: frontier-tier
+escalation has fired exactly **once** across the whole chain
+(`2026-08-11T13-56-25Z_step7_9fc352`), zero times everywhere else. Proposed one opt-in field,
+`success_stop_threshold: float | None = None` on `ScaffoldLoopConfig`, and one `if`/`break` after
+a batch is produced — inert under every config used today (default `None`), so no existing gate
+result changes meaning. Scored against `contracts/eval-contract.md`'s rubric: falsifiability 5,
+grounding 5, scope 5, cost awareness 5, cheat resistance 5 — all ≥ 3, queued not discarded, as
+[`experiments/queue/2026-12-10.yaml`](experiments/queue/2026-12-10.yaml) for a future firing to
+implement and run. Honest caveat stated in the increment itself: every script that could exercise
+this today uses `episodes_per_batch=4`, so `success_rate` is coarse (steps of 0.25) — a weak
+signal for any threshold near 1.0.
 
 No gate/τ/rubric/diff-formula code touched (`structural_diff.py` read-only). No
-`holdout-a`/`holdout-b` content read or exists. PR #6 checked live: draft, `mergeable_state:
-clean`, 139 commits (140 once this firing's commit lands), 75 comments (76 once this firing's
-comment lands), 0 human reviews, **129 days open**. No push notification sent: today's result is
-an inconclusive research outcome with a stated, non-alarming cause, not a gate failure or a
-blocker, and the PR-backlog/bootstrap-staleness facts are unchanged in kind since 2026-12-06's
-surfaced finding beyond the day/commit counts — re-notifying would be the "routine re-paging"
-prior entries warned against. See `routines/registry.md` for the full reasoning, including today's
-near-miss.
+`holdout-a`/`holdout-b` content read beyond a filename listing (content not opened). PR #6 checked
+live: draft, `mergeable_state: clean`, 140 commits (141 once this firing's commit lands), 76
+comments, 0 human reviews, **130 days open**. No push notification sent: the PR-backlog and
+bootstrap-staleness facts are unchanged in kind since 2026-12-06's surfaced finding beyond the
+day/commit counts, and today's own near-miss — while a full duplicate was written, same as
+several prior occurrences — was caught before any commit and recovered the same way; re-notifying
+for unchanged facts would be the "routine re-paging" prior entries warned against. See
+`routines/registry.md` for the full reasoning, including today's near-miss in detail.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
