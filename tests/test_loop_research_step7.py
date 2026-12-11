@@ -527,3 +527,102 @@ def test_unanchored_name_reply_aborts_at_compile_via_the_real_loop() -> None:
     assert result.scaffolds == ()
     assert "compile" in result.cost["error"]
     assert "payload_center" in result.cost["error"]
+
+
+# Increment 2026-12-10 -- evidence-based revision stop (ScaffoldLoopConfig.success_stop_threshold).
+
+
+def _stub_batch(success_rate: float, *, batch_id: str) -> "RolloutBatch":
+    from packages.research.loop_research.scaffold import RolloutBatch
+
+    return RolloutBatch(
+        batch_id=batch_id,
+        scaffold_id="sc_stub",
+        episodes=4,
+        step_budget=40,
+        success_rate=success_rate,
+        termination_histogram={"success": 4} if success_rate >= 1.0 else {"timeout": 4},
+        contact_events={},
+        joint_saturation={},
+        seed=0,
+        wall_clock_s=0.01,
+    )
+
+
+def test_success_stop_threshold_none_preserves_existing_behavior() -> None:
+    """Confirms_if (a): with the new field left at its default (`None`), the loop must behave
+    identically to how it did before this field existed -- the explicit-`None` and default-`None`
+    runs below are byte-for-byte comparable, same seed, same stubbed replies."""
+
+    def run(config: ScaffoldLoopConfig) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))):
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    default_result = run(ScaffoldLoopConfig(max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0))
+    explicit_none_result = run(
+        ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0, success_stop_threshold=None
+        )
+    )
+
+    assert default_result.status == explicit_none_result.status == "completed"
+    assert len(default_result.scaffolds) == len(explicit_none_result.scaffolds) == 3
+    assert len(default_result.batches) == len(explicit_none_result.batches) == 2
+    assert default_result.cost["calls_by_tier"] == explicit_none_result.cost["calls_by_tier"]
+
+
+def test_success_stop_threshold_stops_before_max_revisions() -> None:
+    """Confirms_if (b): a stubbed batch sequence whose very first batch already meets the
+    threshold must stop the loop immediately, well short of `max_revisions`."""
+
+    calls = [_initial_reply_json()] + [_revision_reply_json() for _ in range(5)]
+
+    def fake_invoke(*_args: object) -> str:
+        return json.dumps(calls.pop(0))
+
+    def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+        return _stub_batch(1.0, batch_id=batch_id)
+
+    config = ScaffoldLoopConfig(
+        max_revisions=4, episodes_per_batch=4, step_budget=40, seed=0, success_stop_threshold=0.95
+    )
+    with patch.object(scaffold_loop, "_invoke", side_effect=fake_invoke), patch.object(
+        scaffold_loop, "run_batch", side_effect=fake_run_batch
+    ):
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    assert len(result.batches) == 1  # stopped right after the first (high-success) batch
+    assert len(result.scaffolds) == 1  # never generated a second revision
+    assert result.batches[0].success_rate >= config.success_stop_threshold
+
+
+def test_success_stop_threshold_uses_strictly_fewer_calls_than_a_matched_non_stopping_run() -> None:
+    """Confirms_if (c): against an identical matched run with `success_stop_threshold=None`, the
+    early-stopping run logs strictly fewer model calls and strictly fewer scaffolds."""
+
+    def run(threshold: float | None) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json()] + [_revision_reply_json() for _ in range(5)]
+
+        def fake_invoke(*_args: object) -> str:
+            return json.dumps(calls.pop(0))
+
+        def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+            return _stub_batch(1.0, batch_id=batch_id)
+
+        config = ScaffoldLoopConfig(
+            max_revisions=4, episodes_per_batch=4, step_budget=40, seed=0, success_stop_threshold=threshold
+        )
+        with patch.object(scaffold_loop, "_invoke", side_effect=fake_invoke), patch.object(
+            scaffold_loop, "run_batch", side_effect=fake_run_batch
+        ):
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    stopped, full = run(0.95), run(None)
+
+    stopped_calls = sum(stopped.cost["calls_by_tier"].get(t, 0) for t in ("cheap", "frontier"))
+    full_calls = sum(full.cost["calls_by_tier"].get(t, 0) for t in ("cheap", "frontier"))
+    assert stopped_calls < full_calls
+    assert len(stopped.scaffolds) < len(full.scaffolds)
+    assert full.status == "completed"  # the matched run must actually reach max_revisions

@@ -188,7 +188,13 @@ class ScaffoldLoopConfig:
     `max_compile_retries` is new (2026-08-10, closing step 7's remaining gap -- see module
     docstring's note on the dof_removed permutation): bounds a same-revision repair loop, not an
     extra contract field the loop-contract.md dataclass shape defines, so it defaults to a small,
-    cheap number rather than mirroring a contract default that doesn't exist."""
+    cheap number rather than mirroring a contract default that doesn't exist.
+
+    `success_stop_threshold` is new (increment 2026-12-10): opt-in early stop on a produced
+    batch's `success_rate`. `None` (the default) preserves exact current behavior for every
+    existing call site -- the check in `run_scaffold_loop` can never fire, so no already-committed
+    gate result changes meaning. When set, the revision loop breaks as soon as a batch meets or
+    exceeds the threshold, before `max_revisions` is reached."""
 
     max_revisions: int = 8
     episodes_per_batch: int = 64
@@ -199,6 +205,7 @@ class ScaffoldLoopConfig:
     seed: int = 42
     prompt_version: str = "v1"
     max_compile_retries: int = 1
+    success_stop_threshold: float | None = None
 
 
 @dataclass(frozen=True)
@@ -638,6 +645,11 @@ def run_scaffold_loop(
             seed=config.seed + revision,
         )
         batches.append(batch)
+        if (
+            config.success_stop_threshold is not None
+            and batch.success_rate >= config.success_stop_threshold
+        ):
+            break
         parent_id = candidate.scaffold_id
         motivating_batch_id = batch.batch_id
 

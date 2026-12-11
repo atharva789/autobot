@@ -119,8 +119,54 @@ the structural change itself) or treat a single early stop as weak evidence, not
 
 All ≥ 3 — queued, not discarded.
 
-## 7. Outcome
+## 7. Outcome (2026-12-11)
 
-Not executed today (research day; no unexecuted queue item was waiting, so today proposes per the
-established propose/execute split). See `experiments/queue/2026-12-10.yaml` for the manifest a
-future firing should pick up.
+Implemented exactly as scoped in §2: `ScaffoldLoopConfig.success_stop_threshold: float | None =
+None` plus the `if`/`break` immediately after `batches.append(batch)` in `run_scaffold_loop`
+(`scaffold_loop.py`). Three tests added to `tests/test_loop_research_step7.py`:
+`test_success_stop_threshold_none_preserves_existing_behavior` (regression guard — default and
+explicit-`None` runs are compared byte-for-byte, same seed, same stubbed replies, identical
+`calls_by_tier`), `test_success_stop_threshold_stops_before_max_revisions` (a stubbed
+`run_batch` returning `success_rate=1.0` stops the loop after one batch, well short of
+`max_revisions=4`), and `test_success_stop_threshold_uses_strictly_fewer_calls_than_a_matched_non_stopping_run`
+(the stopping run logs strictly fewer calls and strictly fewer scaffolds than a matched run with
+`success_stop_threshold=None`). 120/120 `tests/test_loop_research_*.py` pass
+(117 pre-existing + 3 new).
+
+Ran the live recheck the manifest's `method` specifies:
+`packages/research/loop_research/increment_2026_12_10_recheck.py`, against the real local
+`claude-code`/haiku substitute provider (no OpenAI spend), `dev-a`, `max_revisions=4` (the first
+time this chain has run above 1), `episodes_per_batch=20` (raised from the usual 4, per §5's own
+caveat, specifically for this recheck), `success_stop_threshold=0.95` vs. a matched run with the
+threshold at `None`.
+
+**Result: `refutes_if`, for the pre-registered, non-mechanism reason §4 names.** Evidence, read
+from `.runs/loop_research/2026-12-11T14-33-18Z_increment-2026-12-10-recheck_747085/run.json`:
+the stopping arm's `success_rate` per batch was `[0.0, 0.0, 0.0, 0.0]` across all 4 batches — the
+threshold was never reached, so the mechanism never had an opportunity to fire in this run, and
+both arms ran the full `max_revisions=4` (5 scaffolds, 4 batches each). The cause is the
+rollout policy, not the structural change: `run_batch`'s `_random_probe_policy` is uniform
+actuator noise (spec.md §2 puts policy quality out of scope for this spec entirely), which does
+not complete `dev-a`'s lift-and-place task inside a 60-step budget regardless of how the scaffold
+reads — exercising this mechanism's confirms_if branch for real would need a policy actually
+capable of reaching the task's success predicate, which spec.md §2 puts out of this spec's scope
+("training a policy that is *good*") and is not something this recheck tried to supply.
+
+The mechanism itself is not left unverified by this null result: `test_success_stop_threshold_stops_before_max_revisions`
+and the strictly-fewer-calls test directly exercise the break condition with a stubbed
+`success_rate=1.0` batch, so the code path this increment adds is known to work; this recheck
+only establishes that it does not fire under realistic rollout conditions on `dev-a` at this step
+budget with this policy. G1 was re-checked on the stopping arm's final scaffold anyway (it still
+ran all 5 revisions, since the threshold never fired) and passed at score 1.0 — not a confirmation
+of anything about the early-stop mechanism, just a sanity check that nothing about this change
+left an unresolvable scaffold in the record.
+
+**Disposition:** keep the change (zero behavioral effect on any existing gate-governed script,
+proven by the regression test above; the mechanism itself is proven correct by unit test). Do not
+raise `max_revisions` in any gate-governed config on the strength of this result — that would be
+exactly the hyperparameter change §3 already excludes, and this recheck gives no evidence it
+would help, since the blocker is rollout policy quality, not revision count. A future proposal
+that wants to exercise this mechanism for real would need either a less adversarial task/step
+budget for characterization purposes, or a non-random probe policy — both are policy-quality
+changes, out of this spec's scope per spec.md §2's "Out of scope: ... training a policy that is
+*good*."

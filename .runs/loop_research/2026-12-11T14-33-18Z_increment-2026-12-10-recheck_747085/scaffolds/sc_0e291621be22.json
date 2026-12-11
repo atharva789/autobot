@@ -1,0 +1,170 @@
+{
+  "scaffold_id": "sc_0e291621be22",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload",
+      "weight": 1.0,
+      "expression": "-abs(body.payload.pos.z - site.shelf_target.pos.z)",
+      "symbols": [
+        "body.payload.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Unchanged. Dense signal driving the payload body's z toward the shelf_target site height."
+    },
+    {
+      "name": "bonus__payload",
+      "weight": 2.0,
+      "expression": "max(0.0, 0.03 - abs(body.payload.pos.z - site.shelf_target.pos.z))",
+      "symbols": [
+        "body.payload.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Unchanged. Pays only within 3 cm of shelf height so the policy settles at the target."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 1.0,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Unchanged. contact_events was empty in rollouts, but the evidence does not show the sensor is faulty, and it is the only grasp signal on this robot."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 2.0,
+      "expression": "-(abs(site.grip_center.pos.x - site.payload_center.pos.x) + abs(site.grip_center.pos.y - site.payload_center.pos.y) + abs(site.grip_center.pos.z - site.payload_center.pos.z))",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Weight raised from 1.0 to 2.0. Zero contact events while both fingers sat at their limits means grip_center is not reaching payload_center, so the pre-grasp alignment signal needs more weight. Expression unchanged."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.01,
+      "expression": "-(abs(actuator.m_shoulder.ctrl) + abs(actuator.m_elbow.ctrl) + abs(actuator.m_wrist.ctrl) + abs(actuator.m_base_yaw.ctrl))",
+      "symbols": [
+        "actuator.m_shoulder.ctrl",
+        "actuator.m_elbow.ctrl",
+        "actuator.m_wrist.ctrl",
+        "actuator.m_base_yaw.ctrl"
+      ],
+      "rationale": "Unchanged. Finger actuators were already excluded. Arm and base effort remains penalized at 0.01."
+    },
+    {
+      "name": "smoothness__j_base_yaw",
+      "weight": 0.01,
+      "expression": "-(abs(joint.j_base_yaw.qvel) + abs(joint.j_shoulder.qvel) + abs(joint.j_elbow.qvel) + abs(joint.j_wrist.qvel))",
+      "symbols": [
+        "joint.j_base_yaw.qvel",
+        "joint.j_shoulder.qvel",
+        "joint.j_elbow.qvel",
+        "joint.j_wrist.qvel"
+      ],
+      "rationale": "Finger joints removed. Both finger joints sat at their limits without contact, and penalizing their velocity discourages the closure needed to reach the payload. Arm and base joint velocity penalty is unchanged."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "abs(body.payload.pos.z - site.shelf_target.pos.z) < 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "dropped_payload",
+      "predicate": "body.payload.pos.z < site.grip_center.pos.z - 0.15",
+      "symbols": [
+        "body.payload.pos.z",
+        "site.grip_center.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.0
+      ],
+      "advance_when": "success rate at or above 0.8 over 512 evaluation episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        0.6
+      ],
+      "advance_when": "success rate at or above 0.8 over 512 evaluation episodes at stage 0"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.5
+      ],
+      "advance_when": "success rate at or above 0.8 over 512 evaluation episodes at stage 1"
+    },
+    {
+      "stage": 3,
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "advance_when": "success rate at or above 0.8 over 512 evaluation episodes at stage 2"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.5
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_init_x",
+      "range": [
+        -0.05,
+        0.05
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 13,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_9d56eb75ea83",
+  "motivating_batch_id": "rb_c8e769923187"
+}

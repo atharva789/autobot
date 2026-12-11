@@ -59,3 +59,11 @@ known_caveat: >
   a single early stop as weak evidence.
 cost_estimate_usd: 0.0
 status: queued
+executed: 2026-12-11
+result_run: .runs/loop_research/2026-12-11T14-33-18Z_increment-2026-12-10-recheck_747085/run.json
+outcome: refutes_if
+outcome_note: >
+  success_rate never reached the 0.95 threshold across 4 batches ([0.0, 0.0, 0.0, 0.0]) under
+  run_batch's random-probe policy on dev-a, so the mechanism never got an opportunity to fire in
+  this live run. Not evidence the break condition is wrong -- that is proven directly by a
+  stubbed-batch unit test in tests/test_loop_research_step7.py. See the increment's §7 for detail.
