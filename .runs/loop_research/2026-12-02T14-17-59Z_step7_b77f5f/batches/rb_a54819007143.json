@@ -1,0 +1,20 @@
+{
+  "batch_id": "rb_a54819007143",
+  "scaffold_id": "sc_535d2a150381",
+  "episodes": 4,
+  "step_budget": 60,
+  "success_rate": 0.0,
+  "termination_histogram": {
+    "payload_dropped": 4
+  },
+  "contact_events": {},
+  "joint_saturation": {
+    "x_slide": 0.0,
+    "y_slide": 0.0,
+    "z_slide": 1.0,
+    "jaw_slide": 1.0
+  },
+  "seed": 7,
+  "wall_clock_s": 0.005951572000014949,
+  "trace_uri": null
+}

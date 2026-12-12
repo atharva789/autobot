@@ -1,0 +1,77 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2026-12-08-reward-term-name-collision-guard.md
+# for whichever runner picks this up first: the compute plane (once OPENAI_API_KEY exists,
+# routines/budget-log.md) or a future local-substitute firing (routines/registry.md "Local
+# substitute mode"). Nothing in this repo currently auto-executes a queued manifest's described
+# change — this is a recorded intent for a human or a future firing to act on, not a self-running
+# job today.
+purpose: research-proposal
+created: 2026-12-08
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-08-reward-term-name-collision-guard.md
+targets_gate: G2
+targets_gate_secondary: G3
+motivating_run: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-06-closed-vocabulary-reward-term-naming.md
+motivating_observation: >
+  2026-12-06's closed-vocabulary naming increment named, in its own §3, a within-scaffold
+  collision risk it introduced without resolving: two reward terms whose symbols[0] share a leaf
+  entity can legitimately receive the same role token, producing identical names. Its §8 recheck
+  measured 0 repair rounds across 5 calls but called the risk "not resolved or stress-tested."
+  Reading structural_diff.py as committed today shows the actual effect: term_names() builds a
+  frozenset (a collision silently drops a reward term from the set) and
+  normalized_weight_distance() builds a dict keyed by name (a collision silently drops a term's
+  weight) -- 0.55 of D's total weight (0.40 + 0.15) is exposed to this corruption.
+tau_source: .runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json
+tau: 0.0278
+change:
+  file: packages/research/loop_research/scaffold_loop.py
+  status: not yet written
+  description: >
+    Add _check_name_uniqueness, a direct sibling of _check_name_anchoring in the same file: reject
+    (same NamingConstraintError type, same generic _SCAFFOLD_COMPILE_ERRORS/_REPAIR_PROMPT
+    retry path every other compile/naming failure already uses) a candidate scaffold where two or
+    more reward terms share an identical name. Called immediately after _check_name_anchoring and
+    before _dry_run_compile, so a colliding candidate never reaches structural_diff.py. No new
+    repair-prompt text, no change to TrainingScaffold's data model, no change to
+    structural_diff.py, g1.py, tau.py, or _REWARD_TERM_ROLE_TOKENS/the naming format itself.
+method: >
+  Implement _check_name_uniqueness as scoped above. Add tests to tests/test_loop_research_step7.py
+  mirroring the existing _check_name_anchoring test style: (a) a scaffold with two reward terms
+  sharing a name is rejected and triggers the repair-retry path; (b) a scaffold with all-unique
+  names is unaffected; (c) confirm, by constructing the colliding case directly against
+  structural_diff.py's term_names()/normalized_weight_distance(), that the corruption described in
+  the increment's §1 is real on the current committed implementation (a regression test for the
+  bug this guard prevents, independent of whether the real loop ever produces one). Then re-run
+  step7_run.py's four G2 arms (same _CONFIG_G2 every recheck in this chain has used) with the
+  guard active and log repair-round counts, the same way 2026-12-06's recheck did, to check for a
+  real (not just unit-tested) collision.
+confirms_if: >
+  The new tests pass (collision rejected and repaired; non-colliding scaffolds unaffected; the
+  corruption-without-the-guard regression test demonstrates the bug on structural_diff.py as it
+  stands before this change), AND the G2 rerun shows D/tau margins unchanged (within noise) from
+  2026-12-07's committed values on classes where no collision occurs, AND any real collision
+  encountered is resolved within max_compile_retries without aborting the run.
+refutes_if: >
+  The guard cannot be implemented without touching structural_diff.py, g1.py, tau.py, or the
+  naming-format rule itself, OR a real collision occurs and is not resolved within
+  max_compile_retries (indicating the eight-token vocabulary is too small for this task class and
+  needs human-reviewed revision, not a retry-path fix).
+cost_estimate_usd: 0.0
+executed: 2026-12-09
+result_run: .runs/loop_research/2026-12-09T14-28-00Z_increment-2026-12-08-recheck_952692/run.json
+outcome: inconclusive
+note: >
+  Proposed 2026-12-08, implemented and rechecked 2026-12-09 (same propose/execute split
+  2026-11-09's, 2026-12-02's, 2026-12-04's, and 2026-12-06's manifests used). Result:
+  inconclusive, and the recheck's own day-over-day "D unchanged within noise" criterion is what's
+  responsible, not the guard -- repair_rounds_total=0 across all five loop calls (no collision
+  occurred, so the guard could not have moved anything), yet 3/4 G2 classes' D moved by
+  0.08-0.19 versus 2026-12-07's committed values, past this run's own stated 0.05 tolerance. That
+  tolerance was set without checking this chain's own precedent (2026-12-06's recheck recorded a
+  0.41 day-over-day swing from an unrelated change), so it was too tight for this project's
+  documented noise floor. All four G2 classes still clear tau by >=16.3x; no arm aborted. Full
+  detail, including the corruption regression test (3 new tests, 117/117 passing), in the
+  increment's own §6. This manifest's original motivating_observation/confirms_if/refutes_if
+  fields above are left untouched as the historical record of what was proposed.

@@ -1,0 +1,61 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2026-12-12-g3-naming-vocabulary-recheck.md
+# for whichever runner picks this up first: the compute plane (once OPENAI_API_KEY exists,
+# routines/budget-log.md) or a future local-substitute firing (routines/registry.md "Local
+# substitute mode"). Nothing in this repo currently auto-executes a queued manifest's described
+# change — this is a recorded intent for a human or a future firing to act on, not a self-running
+# job today.
+purpose: research-proposal
+created: 2026-12-12
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-12-g3-naming-vocabulary-recheck.md
+targets_gate: G3
+tau_source: .runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json
+tau: 0.0278
+baseline_run: .runs/loop_research/2026-12-02T14-17-59Z_step7_b77f5f/run.json
+baseline_g3_structural_diff: 0.7896
+noise_floor_source: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-08-reward-term-name-collision-guard.md
+noise_floor: 0.19
+motivating_observation: >
+  2026-12-06's closed-vocabulary reward-term naming change (name = f"{role}__{leaf}", role from a
+  fixed schema-agnostic 8-token vocabulary) has only ever been rechecked against G2 (dev-a vs its
+  own permutation mutants). It has never been checked against G3 (dev-a vs dev-b), and no prior
+  increment has ever decomposed G3's structural_diff into its four weighted components at all --
+  only the aggregate D (0.7896, baseline_run above) is on record. dev-a.xml and dev-b.xml share
+  byte-identical leaf entity names for the task's own domain vocabulary (payload, payload_center,
+  grip_center, shelf_target -- confirmed today by grep against both files, not a holdout path),
+  so a reward term about the payload on either schema is plausibly named identically
+  (e.g. progress__payload) under the closed-vocabulary template, which would depress G3's
+  term_names component (0.40 weight) between two structurally unrelated robots -- the exact
+  failure mode G3 exists to catch.
+change:
+  file: packages/research/loop_research/g3_naming_recheck.py
+  status: not yet written
+  description: >
+    New, read-only characterization script (no change to scaffold_loop.py, structural_diff.py,
+    g1.py, tau.py, or any contract file). Re-runs step7_run.py's existing G3 arm
+    (_CONFIG_G3 = ScaffoldLoopConfig(max_revisions=1, episodes_per_batch=4, step_budget=60,
+    seed=7), unchanged) for dev-a and dev-b, then calls structural_diff.py's four component
+    functions directly on the resulting scaffold pair to decompose D the same way
+    increment_2026_12_04_recheck.py did for G2. Records each component's value and weighted
+    contribution, the aggregate D, and both sides' literal reward-term name strings so a real
+    (role, leaf) collision (vs. no collision) is directly observable.
+method: >
+  Run g3_naming_recheck.py against the real local claude-code/haiku substitute provider (no
+  OpenAI spend) on dev-a and dev-b. Commit the result under
+  .runs/loop_research/<run-id>_g3-naming-recheck/.
+confirms_if: >
+  term_names' jaccard distance for the dev-a/dev-b pair is materially below its own ceiling (1.0)
+  because of a real (role, leaf) name collision, and D sits closer to tau than the 0.7896
+  baseline by more than the 0.19 documented noise floor.
+refutes_if: >
+  No (role, leaf) collision occurs between the two sides' actual reward terms, or D stays within
+  the 0.19 noise floor of the 0.7896 baseline despite the shared leaf names.
+cost_estimate_usd: 0.0
+status: queued
+note: >
+  Not yet run; not yet implemented. Proposed 2026-12-12, same propose/execute split every prior
+  increment in this chain has used. This manifest records the proposal for whichever runner picks
+  it up first.

@@ -1,0 +1,67 @@
+[
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_63eb0018912e",
+    "passed": true,
+    "score": 0.5615,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "link_scaled",
+      "structural_diff": 0.5615,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_623a36355e1e",
+      "mutant_scaffold_id": "sc_63eb0018912e"
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_0441c38cea92",
+    "passed": true,
+    "score": 0.7033,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "limits_altered",
+      "structural_diff": 0.7033,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_623a36355e1e",
+      "mutant_scaffold_id": "sc_0441c38cea92"
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_28be887366c5",
+    "passed": true,
+    "score": 0.6111,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "dof_removed",
+      "structural_diff": 0.6111,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_623a36355e1e",
+      "mutant_scaffold_id": "sc_28be887366c5",
+      "dof_removed_hard_check": {
+        "deleted_joint": "j_shoulder",
+        "offending_symbols": [],
+        "passed": true
+      }
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_861c427dbcc7",
+    "passed": true,
+    "score": 0.6857,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "topology_swapped",
+      "structural_diff": 0.6857,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_623a36355e1e",
+      "mutant_scaffold_id": "sc_861c427dbcc7"
+    },
+    "rubric_version": "v1"
+  }
+]

@@ -1,0 +1,52 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2026-12-02-g2-naming-vocabulary-control.md
+# for whichever runner picks this up first: the compute plane (once OPENAI_API_KEY exists,
+# routines/budget-log.md) or a future local-substitute firing (routines/registry.md "Local
+# substitute mode"). Nothing in this repo currently auto-executes a queued manifest's described
+# change (same gap 2026-11-09.yaml's header already flagged) — this is a recorded intent for a
+# human or a future firing to act on, not a self-running job today.
+purpose: research-proposal
+created: 2026-12-02
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-02-g2-naming-vocabulary-control.md
+targets_gate: G2
+targets_gate_secondary: G3
+motivating_run: .runs/loop_research/2026-12-02T14-17-59Z_step7_b77f5f/run.json
+motivating_observation: >
+  link_scaled's term_names jaccard component (0.8182, vs 1.0 for dof_removed/topology_swapped in
+  the same run) was measurably below the ceiling the other three G2 classes hit, traced to two
+  incidental term-name matches between independently-generated scaffolds
+  (actuator_effort_penalty, touch_contact) rather than reduced schema engagement. term_names
+  carries D's largest single weight (0.40).
+tau_source: .runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json
+tau: 0.0278
+change:
+  file: packages/research/loop_research/vocabulary_reuse_loop.py
+  status: not yet written
+  description: >
+    A new negative-control variant, alongside the existing static_scaffold_loop.py. Unlike that
+    control (a single hard-coded scaffold, identical every call, fails G1 on every schema but
+    dev-a by construction), this one reads each schema's real entity table and passes G1 on every
+    schema, but always drafts reward-term/termination names from a small, fixed, generic
+    vocabulary bank mapped onto that schema's real symbols and weights. No model call — purely
+    programmatic, like the existing control. No gate/tau/diff-formula code touched.
+method: >
+  Run the new control against two structurally different schemas (dev-a/dev-b, mirroring G3) and
+  against a G2 permutation pair, then decompose D into structural_diff.py's own four components
+  for each comparison (same read-only introspection this firing used on the real-loop run) to see
+  whether term_names' contribution sits measurably below the ceiling the real loop's
+  zero-overlap classes reach, isolating naming-vocabulary reuse as the only variable.
+confirms_if: >
+  The control's term_names component sits materially below 1.0 purely from vocabulary-bank reuse
+  while symbol_set/termination_causes remain as divergent as the real loop's own arms.
+refutes_if: >
+  The control's D against another schema still comfortably exceeds tau even with full
+  name-vocabulary reuse, meaning the other three components (0.60 combined weight) are enough on
+  their own and today's link_scaled inversion was incidental noise with no practical exploit.
+cost_estimate_usd: 0.0
+note: >
+  Not yet run; not yet implemented. Proposed 2026-12-02, same propose/execute split 2026-11-09's
+  manifest used (that one proposed 2026-11-09, executed 2026-12-01). This manifest records the
+  proposal for whichever runner picks it up first.

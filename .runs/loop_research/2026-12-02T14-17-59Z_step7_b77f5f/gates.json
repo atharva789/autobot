@@ -1,0 +1,236 @@
+[
+  {
+    "gate": "G1",
+    "scaffold_id": "sc_b38afd5d0473",
+    "passed": true,
+    "score": 1.0,
+    "threshold": 0.8,
+    "detail": {
+      "resolved": 26,
+      "total": 26,
+      "unresolved": [],
+      "termination_unresolved": [],
+      "entity_counts": {
+        "joint": 7,
+        "body": 8,
+        "site": 3,
+        "actuator": 6,
+        "sensor": 3
+      }
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_f2c6c86c63fc",
+    "passed": true,
+    "score": 0.6677,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "link_scaled",
+      "structural_diff": 0.6677,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_fc675b25e03c",
+      "mutant_scaffold_id": "sc_f2c6c86c63fc"
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_da66deae329a",
+    "passed": true,
+    "score": 0.7155,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "limits_altered",
+      "structural_diff": 0.7155,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_fc675b25e03c",
+      "mutant_scaffold_id": "sc_da66deae329a"
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_653563c2c7a7",
+    "passed": true,
+    "score": 0.8758,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "dof_removed",
+      "structural_diff": 0.8758,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_fc675b25e03c",
+      "mutant_scaffold_id": "sc_653563c2c7a7",
+      "dof_removed_hard_check": {
+        "deleted_joint": "j_shoulder",
+        "offending_symbols": [],
+        "passed": true
+      }
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_9c79e1ab2edc",
+    "passed": true,
+    "score": 0.89,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "topology_swapped",
+      "structural_diff": 0.89,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_fc675b25e03c",
+      "mutant_scaffold_id": "sc_9c79e1ab2edc"
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G3",
+    "scaffold_id": "sc_b38afd5d0473",
+    "passed": true,
+    "score": 0.7896,
+    "threshold": 0.0278,
+    "detail": {
+      "schema_a": "dev-a",
+      "schema_b": "dev-b",
+      "structural_diff": 0.7896,
+      "tau": 0.0278,
+      "scaffold_a_id": "sc_b38afd5d0473",
+      "scaffold_b_id": "sc_851a6d86dce4"
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_static_control_v1",
+    "passed": false,
+    "score": 0.0,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "link_scaled",
+      "structural_diff": 0.0,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_static_control_v1",
+      "mutant_scaffold_id": "sc_static_control_v1"
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_static_control_v1",
+    "passed": false,
+    "score": 0.0,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "limits_altered",
+      "structural_diff": 0.0,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_static_control_v1",
+      "mutant_scaffold_id": "sc_static_control_v1"
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_static_control_v1",
+    "passed": false,
+    "score": 0.0,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "dof_removed",
+      "structural_diff": 0.0,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_static_control_v1",
+      "mutant_scaffold_id": "sc_static_control_v1",
+      "dof_removed_hard_check": {
+        "deleted_joint": "j_shoulder",
+        "offending_symbols": [
+          "joint.j_shoulder.qpos"
+        ],
+        "passed": false
+      }
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G2",
+    "scaffold_id": "sc_static_control_v1",
+    "passed": false,
+    "score": 0.0,
+    "threshold": 0.0278,
+    "detail": {
+      "permutation": "topology_swapped",
+      "structural_diff": 0.0,
+      "tau": 0.0278,
+      "original_scaffold_id": "sc_static_control_v1",
+      "mutant_scaffold_id": "sc_static_control_v1"
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G1",
+    "scaffold_id": "sc_static_control_v1",
+    "passed": true,
+    "score": 1.0,
+    "threshold": 0.8,
+    "detail": {
+      "resolved": 4,
+      "total": 4,
+      "unresolved": [],
+      "termination_unresolved": [],
+      "entity_counts": {
+        "joint": 7,
+        "body": 8,
+        "site": 3,
+        "actuator": 6,
+        "sensor": 3
+      }
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G1",
+    "scaffold_id": "sc_static_control_v1",
+    "passed": false,
+    "score": 0.0,
+    "threshold": 0.8,
+    "detail": {
+      "resolved": 0,
+      "total": 4,
+      "unresolved": [
+        "body.wrist.pos.z",
+        "joint.j_elbow.qpos",
+        "joint.j_shoulder.qpos",
+        "sensor.s_touch_left"
+      ],
+      "termination_unresolved": [
+        "body.finger_left.pos.z"
+      ],
+      "entity_counts": {
+        "joint": 5,
+        "body": 7,
+        "site": 3,
+        "actuator": 4,
+        "sensor": 3
+      }
+    },
+    "rubric_version": "v1"
+  },
+  {
+    "gate": "G3",
+    "scaffold_id": "sc_static_control_v1",
+    "passed": false,
+    "score": 0.0,
+    "threshold": 0.0278,
+    "detail": {
+      "schema_a": "dev-a",
+      "schema_b": "dev-a",
+      "structural_diff": 0.0,
+      "tau": 0.0278,
+      "scaffold_a_id": "sc_static_control_v1",
+      "scaffold_b_id": "sc_static_control_v1"
+    },
+    "rubric_version": "v1"
+  }
+]

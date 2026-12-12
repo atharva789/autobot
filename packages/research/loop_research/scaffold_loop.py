@@ -1,0 +1,669 @@
+"""The real loop -- spec-012 build order step 7 (plan.md §7): "The real loop, cheap tier.
+Gate: passes G1-G3 on dev schemas."
+
+Implements contracts/loop-contract.md's `ScaffoldLoopRunner`: reads a schema and one task, and
+revises a `TrainingScaffold` against the structured `RolloutBatch` a rollout of the *previous*
+revision produced (never a bare scalar -- R3, C3). Every hard constraint from loop-contract.md is
+enforced here, not just asserted by naming convention:
+
+C1 - no task-text branching. `task_text` only ever flows into a prompt string and into
+     `TrainingScaffold.task_text`; nothing in this module inspects its content to choose behavior.
+     `tests/test_loop_research_step7.py` greps this module's own source for an `if`/`elif` line
+     that references it, as a cheap static guard on top of G2/G3's behavioral one.
+C2 - the schema is read via `entity_table.py` (MuJoCo's own parser), never a hardcoded name list.
+C3 - the model sees the *whole* RolloutBatch every revision: termination histogram, contact
+     events, joint saturation. `success_rate` is included for context only -- the prompt tells the
+     model not to revise from that number alone, and the histogram is what actually explains it.
+C4 - every revision after the first carries `motivating_batch_id`; `TrainingScaffold.__post_init__`
+     already enforces this (R2), so a revision missing it fails at construction, not at review.
+C5 - `usd_ceiling` is checked before every call; a breach returns `aborted_cost` with whatever
+     scaffolds/batches were produced so far, and never raises.
+C6 - one call per revision by default: the prompt carries the whole batch and the reply carries
+     diagnosis + proposed edit + self-check together, never three separate calls. Escalation to
+     `frontier_model` happens only when that call's own `restructure_required` field says so
+     (a second call, for that revision only) -- logged in `cost["calls_by_tier"]`, never hidden.
+
+Local substitute mode (routines/registry.md, standing arrangement while no OpenAI credits exist):
+`cheap_model`/`frontier_model` default to local CLI-backed identifiers run through
+`local_chat_models.make_chat_model` at $0 real spend, so the cost ceiling can't organically trip
+under this provider -- the mechanism itself is proven directly in
+`tests/test_loop_research_step7.py` against a stub that reports a non-zero cost, independent of
+whether today's run happens to exercise it.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import uuid
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Mapping
+
+import mujoco
+import numpy as np
+
+from packages.research.local_chat_models import make_chat_model
+from packages.research.loop_research.entity_table import EntityTable, load_model_and_entities
+from packages.research.loop_research.expr import ExpressionError
+from packages.research.loop_research.mujoco_compiler import CompilationError, compile_scaffold
+from packages.research.loop_research.rollout import Policy, run_batch, sample_constants
+from packages.research.loop_research.symbols import SymbolSyntaxError, parse_symbol
+
+
+class NamingConstraintError(ValueError):
+    """A reward term's or termination's ``name`` fails its naming-anchor rule. A naming-format
+    rejection, not a compile failure in the MuJoCo sense -- grouped into
+    ``_SCAFFOLD_COMPILE_ERRORS`` below so it takes the same repair-retry path
+    (``_REPAIR_PROMPT``) as any other reason a revision doesn't stick.
+
+    Terminations: 2026-12-04's rule, unchanged -- ``name`` must END with the leaf entity name of
+    ``symbols[0]``. Reward terms: tightened by 2026-12-06 -- ``name`` must equal, exactly,
+    ``f"{role}__{leaf}"`` with ``role`` drawn from a small closed vocabulary
+    (``_REWARD_TERM_ROLE_TOKENS``), because 2026-12-04's suffix-only rule left `term_names`
+    (G2/G3's largest-weighted `D` component) free to vary on an unconstrained free-form prefix
+    (specs/012-.../increments/2026-12-06-closed-vocabulary-reward-term-naming.md)."""
+
+
+_REWARD_TERM_ROLE_TOKENS: tuple[str, ...] = (
+    "progress",
+    "effort",
+    "stability",
+    "contact",
+    "safety",
+    "smoothness",
+    "alignment",
+    "bonus",
+)
+
+
+# Every exception a model-authored scaffold can legitimately trigger while compiling against a
+# schema: an unresolvable/malformed symbol (CompilationError, SymbolSyntaxError), an expression
+# using anything outside the whitelisted grammar (ExpressionError, e.g. a function name not in
+# {abs, clamp, max, min}), or a name that fails its naming-anchor rule (NamingConstraintError,
+# increments 2026-12-04/2026-12-06). All are `ValueError` subclasses but siblings of each other,
+# not a shared parent -- catching only `CompilationError` here missed `ExpressionError` outright
+# and crashed the loop instead of recording "revision N failed to compile" (found running this
+# live: a reply used a function name outside expr.py's whitelist).
+_SCAFFOLD_COMPILE_ERRORS = (CompilationError, ExpressionError, SymbolSyntaxError, NamingConstraintError)
+
+
+def _check_name_anchoring(candidate: TrainingScaffold) -> None:
+    """specs/012-.../increments/{2026-12-04-symbol-anchored-term-naming,
+    2026-12-06-closed-vocabulary-reward-term-naming}.md. Purely a naming-format check -- does not
+    touch `expression`/`predicate` semantics, weights, or which symbols a term may reference.
+
+    Reward terms (2026-12-06, tightening 2026-12-04): ``name`` must equal, exactly,
+    ``f"{role}__{leaf}"`` with ``role`` one of ``_REWARD_TERM_ROLE_TOKENS`` and ``leaf`` the leaf
+    entity of ``symbols[0]``.
+
+    Terminations (2026-12-04, unchanged): ``name`` must END with the leaf entity of
+    ``symbols[0]``. Left looser deliberately -- `structural_diff.py`'s `term_names()` reads only
+    `scaffold.reward_terms`, so a termination's exact name has no effect on `D` and tightening it
+    further would be scope with no corresponding effect on the metric."""
+
+    for entry in candidate.reward_terms:
+        if not entry.symbols:
+            continue  # unreachable in practice: construction requires >=1 symbol per entry
+        try:
+            leaf = parse_symbol(entry.symbols[0]).entity
+        except SymbolSyntaxError:
+            continue  # a malformed symbol is reported by the compile step itself, not here
+        if entry.name not in {f"{role}__{leaf}" for role in _REWARD_TERM_ROLE_TOKENS}:
+            raise NamingConstraintError(
+                f"reward term name {entry.name!r} must equal '<role>__{leaf}' exactly, with "
+                f"<role> one of {_REWARD_TERM_ROLE_TOKENS} -- increment 2026-12-06 "
+                f"(symbols[0]={entry.symbols[0]!r})"
+            )
+
+    for entry in candidate.terminations:
+        if not entry.symbols:
+            continue  # unreachable in practice: construction requires >=1 symbol per entry
+        try:
+            leaf = parse_symbol(entry.symbols[0]).entity
+        except SymbolSyntaxError:
+            continue  # a malformed symbol is reported by the compile step itself, not here
+        if not entry.name.endswith(leaf):
+            raise NamingConstraintError(
+                f"termination name {entry.name!r} must end in {leaf!r}, the leaf entity of its "
+                f"own first symbol ({entry.symbols[0]!r}) -- increment 2026-12-04"
+            )
+
+
+def _check_name_uniqueness(candidate: TrainingScaffold) -> None:
+    """specs/012-.../increments/2026-12-08-reward-term-name-collision-guard.md.
+
+    2026-12-06's closed-vocabulary rule left a risk it named but did not resolve: two reward terms
+    whose ``symbols[0]`` share the same leaf entity can legitimately receive the same role token
+    from ``_REWARD_TERM_ROLE_TOKENS``, producing an identical ``name`` on two structurally distinct
+    terms. `structural_diff.py`'s `term_names()` collapses that into one `frozenset` element and
+    `normalized_weight_distance()`'s `{t.name: t.weight ...}` dict comprehension silently keeps
+    only the last-written weight -- 0.55 of `D`'s total weight (0.40 + 0.15) exposed to a collision
+    this guard never lets reach compilation. Loop-level validation only: does not touch
+    `TrainingScaffold.__post_init__` (scaffold.py) or `structural_diff.py` itself -- see the
+    increment's §2 for why both are out of scope here."""
+
+    names = [t.name for t in candidate.reward_terms]
+    seen: set[str] = set()
+    for name in names:
+        if name in seen:
+            raise NamingConstraintError(
+                f"reward term name {name!r} is used by more than one reward term in this "
+                f"scaffold -- every reward term's name must be unique within the scaffold "
+                f"(increment 2026-12-08)"
+            )
+        seen.add(name)
+from packages.research.loop_research.scaffold import (
+    ModelTier,
+    Provenance,
+    RolloutBatch,
+    RunStatus,
+    TrainingScaffold,
+)
+# Reused rather than duplicated: smoke.py (build-order step "smoke", not a numbered spec step)
+# already implements the exact JSON-shape parsing this loop's replies use -- same reward_terms /
+# terminations / curriculum / randomization keys, same symbol grammar taught in its prompt.
+from packages.research.loop_research.smoke import (
+    _curriculum as _parse_curriculum,
+    _parse_scaffold_json,
+    _randomization as _parse_randomization,
+    _reward_terms as _parse_reward_terms,
+    _terminations as _parse_terminations,
+)
+
+LOOP_NAME = "scaffold_v1"
+
+
+class LoopCallError(RuntimeError):
+    """A model call could not be resolved or produced no usable reply."""
+
+
+@dataclass(frozen=True)
+class ScaffoldLoopConfig:
+    """contracts/loop-contract.md `ScaffoldLoopConfig` -- defaults match the contract exactly.
+    A run harness may pass smaller `episodes_per_batch`/`step_budget` for local tractability (the
+    same scaling step2_run.py/step5_run.py already do for their own rollouts); the *defaults*
+    below are the contract's numbers and are not edited here.
+
+    `max_compile_retries` is new (2026-08-10, closing step 7's remaining gap -- see module
+    docstring's note on the dof_removed permutation): bounds a same-revision repair loop, not an
+    extra contract field the loop-contract.md dataclass shape defines, so it defaults to a small,
+    cheap number rather than mirroring a contract default that doesn't exist.
+
+    `success_stop_threshold` is new (increment 2026-12-10): opt-in early stop on a produced
+    batch's `success_rate`. `None` (the default) preserves exact current behavior for every
+    existing call site -- the check in `run_scaffold_loop` can never fire, so no already-committed
+    gate result changes meaning. When set, the revision loop breaks as soon as a batch meets or
+    exceeds the threshold, before `max_revisions` is reached."""
+
+    max_revisions: int = 8
+    episodes_per_batch: int = 64
+    step_budget: int = 2_000_000
+    usd_ceiling: float = 5.0
+    cheap_model: str = "claude-code/haiku"
+    frontier_model: str = "claude-code/sonnet"
+    seed: int = 42
+    prompt_version: str = "v1"
+    max_compile_retries: int = 1
+    success_stop_threshold: float | None = None
+
+
+@dataclass(frozen=True)
+class ScaffoldLoopResult:
+    """contracts/loop-contract.md `ScaffoldLoopResult`. Frozen dataclass and tuples: a revision
+    history that can be mutated after the fact is not evidence (loop-contract.md)."""
+
+    scaffolds: tuple[TrainingScaffold, ...]
+    batches: tuple[RolloutBatch, ...]
+    status: RunStatus
+    cost: Mapping[str, Any]
+
+
+_SYMBOL_GRAMMAR = """Symbol grammar — every "symbols" entry must be a dotted path in one of these exact forms:
+- "joint.<name>" or "joint.<name>.qpos" or "joint.<name>.qvel" (scalar)
+- "body.<name>.pos.x" / ".pos.y" / ".pos.z" (a body has no default; you must pick an axis)
+- "site.<name>.pos.x" / ".pos.y" / ".pos.z" (same)
+- "actuator.<name>" or "actuator.<name>.ctrl" or "actuator.<name>.force" (scalar)
+- "sensor.<name>" (scalar, first channel)
+- "const.<name>": DO NOT USE THIS unless "<name>" also appears as the "parameter" of an entry in
+  "randomization" below, spelled exactly the same. An expression referencing "const.foo" with no
+  "randomization" entry named "foo" will fail to compile and the whole revision will be discarded.
+  For any fixed threshold or offset (a target height, a tolerance, a bonus) just write the number
+  directly in the expression (e.g. "0.35", "0.03") instead of naming it "const.<name>".
+
+Expressions may use ONLY: the symbols above, numeric literals, "+", "-", "*", "/", comparisons
+(">", "<", ">=", "<=", "=="), and these four function calls: abs(x), min(a, b, ...), max(a, b, ...),
+clamp(x, lo, hi). No other function name is permitted -- not sqrt, not pow, not round, not clip
+(the clamping function is spelled "clamp", not "clip"). Using any function outside this exact list
+of four will fail to compile and the whole revision will be discarded. If you need a square root
+or a power, restructure the expression to avoid it (e.g. compare squared distances instead of
+taking a square root).
+
+Naming rule for reward terms: every reward term's "name" must equal, EXACTLY, "<role>__<leaf>"
+where <leaf> is the leaf entity name of its own first listed "symbols" entry (symbols[0]) -- e.g.
+symbols[0]="site.shelf_target.pos.z" has leaf entity "shelf_target" -- and <role> is ONE of these
+eight fixed tokens, chosen for whichever best describes what the term is doing: "progress",
+"effort", "stability", "contact", "safety", "smoothness", "alignment", "bonus". No other prefix,
+suffix, or separator is allowed. Valid: "progress__shelf_target". Invalid: "lift_shelf_target"
+(role not in the list), "progress_shelf_target" (wrong separator, must be a double underscore),
+"progress__shelf_target_zone" (extra text after the leaf). A reward term name that does not match
+this exactly will fail to compile and the whole revision will be discarded.
+
+Naming rule for terminations: every termination's "name" must END with the leaf entity name of its
+own first listed "symbols" entry (symbols[0]) -- e.g. "success_shelf_target" or
+"shelf_target_reached" (any prefix you choose, joined to that exact leaf; no fixed vocabulary
+required here). A termination name that does not end this way will fail to compile and the whole
+revision will be discarded."""
+
+_INITIAL_PROMPT = """You are designing an RL training scaffold for one specific robot.
+
+Robot entities parsed from its schema (only these names exist; anything else will fail a static
+resolution gate):
+{entity_table}
+
+Task: {task}
+
+{grammar}
+
+Return ONE JSON object, no prose, no code fences, with exactly these keys:
+- "reward_terms": list of {{"name", "weight" (float), "expression" (Python-like, using only
+  the symbols above, "+", "-", "*", "/", comparisons, and min/max/abs/clamp), "symbols" (list of
+  every dotted ref used in "expression"), "rationale"}}
+- "terminations": list of {{"name", "predicate" (boolean expression, same rules), "symbols",
+  "cause_label"}}
+- "curriculum": list of {{"stage" (int), "parameter", "range" ([lo, hi]), "advance_when"}}
+- "randomization": list of {{"parameter", "range" ([lo, hi]), "distribution"}}
+- "self_check": one sentence naming any actuated joint, site, or sensor in the entity table above
+  that this scaffold's reward_terms and terminations do NOT reference, and why leaving it out is
+  correct for this task. If every entity is referenced, say so explicitly.
+
+Every reward term and every termination must reference at least one symbol from the entity table
+above. Ground every choice in THIS robot's actuators, joints, sites and sensors — not a generic
+template."""
+
+_REVISION_PROMPT = """You are revising an RL training scaffold for one specific robot, using
+rollout evidence from the previous revision. Read the evidence below before changing anything --
+every edit must be traceable to something in it.
+
+Robot entities parsed from its schema (only these names exist; anything else will fail a static
+resolution gate):
+{entity_table}
+
+Task: {task}
+
+{grammar}
+
+Current scaffold (revision {revision}, about to become revision {next_revision}):
+{current_scaffold_json}
+
+Rollout evidence from running the current scaffold for {episodes} episodes -- this is why you are
+being asked to revise it:
+- termination_histogram (why episodes ended, keyed by the cause_label your own terminations
+  declared): {termination_histogram}
+- contact_events: {contact_events}
+- joint_saturation (fraction of steps each limited joint spent at its limit): {joint_saturation}
+- success_rate (context only -- do not revise from this number alone; the histogram above is why
+  it is what it is): {success_rate}
+
+Return ONE JSON object, no prose, no code fences, with exactly these keys:
+- "diagnosis": one or two sentences on what the evidence above indicates is going wrong or right.
+- "restructure_required": true only if the fix needs a larger rethink than a numeric/weight nudge
+  can achieve -- most revisions should set this false.
+- "self_check": one sentence confirming every symbol referenced below appears in the entity table
+  above.
+- "reward_terms", "terminations", "curriculum", "randomization": the revised scaffold, same shape
+  as before. Keep a term unchanged if the evidence does not call for a change to it.
+
+Every reward term and every termination must reference at least one symbol from the entity table
+above. Ground every choice in THIS robot's actuators, joints, sites and sensors — not a generic
+template."""
+
+
+_REPAIR_PROMPT = """Your last reply for this robot failed to compile. Fix ONLY the problem named
+below and return the corrected scaffold -- do not otherwise redesign it.
+
+Robot entities parsed from its schema (only these names exist; anything else will fail a static
+resolution gate):
+{entity_table}
+
+{grammar}
+
+Your last reply:
+{failed_json}
+
+Compile error (fix exactly this):
+{error}
+
+Return ONE JSON object, no prose, no code fences, with exactly these keys: "reward_terms",
+"terminations", "curriculum", "randomization" -- same shape as your last reply, corrected."""
+
+
+def _entity_lines(entities: EntityTable) -> str:
+    return "\n".join(
+        f"  {kind}: {', '.join(sorted(names))}"
+        for kind, names in (
+            ("joint", entities.joints),
+            ("body", entities.bodies),
+            ("site", entities.sites),
+            ("actuator", entities.actuators),
+            ("sensor", entities.sensors),
+        )
+        if names
+    )
+
+
+def _scaffold_to_prompt_dict(scaffold: TrainingScaffold) -> dict:
+    return {
+        "reward_terms": [asdict(t) for t in scaffold.reward_terms],
+        "terminations": [asdict(t) for t in scaffold.terminations],
+        "curriculum": [asdict(c) for c in scaffold.curriculum],
+        "randomization": [asdict(r) for r in scaffold.randomization],
+    }
+
+
+def _invoke(provider_model: str, prompt: str) -> str:
+    provider, _, model_name = provider_model.partition("/")
+    if not provider or not model_name:
+        raise LoopCallError(f"expected 'provider/model', got {provider_model!r}")
+    model = make_chat_model(model_name, provider=provider)
+    if model is None:
+        raise LoopCallError(f"provider {provider_model!r} did not resolve to a model")
+    reply = model.invoke(prompt)
+    if not getattr(reply, "content", None):
+        raise LoopCallError(f"provider {provider_model!r} returned an empty reply")
+    return reply.content
+
+
+def _generate_revision(
+    prompt: str, config: ScaffoldLoopConfig, *, allow_escalation: bool
+) -> tuple[dict, ModelTier, list[ModelTier]]:
+    """One revision step (C6): a cheap-tier call, escalated to the frontier tier only if that
+    call's own reply asks for it. Returns (parsed_json, tier_that_produced_the_accepted_edit,
+    calls_made)."""
+
+    content = _invoke(config.cheap_model, prompt)
+    parsed = _parse_scaffold_json(content)
+    calls: list[ModelTier] = ["cheap"]
+    tier: ModelTier = "cheap"
+
+    if allow_escalation and bool(parsed.get("restructure_required", False)):
+        content = _invoke(config.frontier_model, prompt)
+        parsed = _parse_scaffold_json(content)
+        calls.append("frontier")
+        tier = "frontier"
+
+    return parsed, tier, calls
+
+
+def _build_candidate(
+    parsed: dict,
+    tier: ModelTier,
+    config: ScaffoldLoopConfig,
+    *,
+    schema_path: Path,
+    schema_digest: str,
+    task_text: str,
+    parent_id: str | None,
+    motivating_batch_id: str | None,
+) -> TrainingScaffold:
+    return TrainingScaffold(
+        scaffold_id=f"sc_{uuid.uuid4().hex[:12]}",
+        schema_id=schema_path.stem,
+        schema_digest=schema_digest,
+        task_text=task_text,
+        reward_terms=_parse_reward_terms(parsed.get("reward_terms", [])),
+        terminations=_parse_terminations(parsed.get("terminations", [])),
+        curriculum=_parse_curriculum(parsed.get("curriculum", [])),
+        randomization=_parse_randomization(parsed.get("randomization", [])),
+        provenance=Provenance(
+            prompt_version=config.prompt_version,
+            model_id=config.cheap_model if tier == "cheap" else config.frontier_model,
+            model_tier=tier,
+            seed=config.seed,
+            cost_usd=0.0,
+        ),
+        parent_scaffold_id=parent_id,
+        motivating_batch_id=motivating_batch_id,
+    )
+
+
+def _dry_run_compile(candidate: TrainingScaffold, model: mujoco.MjModel, entities, config: ScaffoldLoopConfig):
+    """Construction alone (mujoco_compiler.compile_scaffold) only compiles each expression's
+    syntax tree -- it does not evaluate it, so a reward/termination expression that references a
+    `const.*` symbol with no matching `randomization` entry (unbound at runtime) passes
+    construction and only fails on the first real `.step()`, deep inside a rollout. A one-step dry
+    run here catches that deterministically (the same expression tree fails on every step, not
+    just some), so it counts as this revision failing to compile (spec.md §3) rather than crashing
+    the loop the first time a rollout actually exercises it. Returns the compiled factory on
+    success; raises one of `_SCAFFOLD_COMPILE_ERRORS` on failure."""
+
+    compiled_factory = lambda c=candidate: compile_scaffold(c, model, entities)  # noqa: E731
+    probe = compiled_factory()
+    probe.reset()
+    probe.step(np.zeros(model.nu), sample_constants(candidate, np.random.default_rng(config.seed)))
+    return compiled_factory
+
+
+def _produce_compiling_candidate(
+    prompt: str,
+    config: ScaffoldLoopConfig,
+    model: mujoco.MjModel,
+    entities,
+    *,
+    allow_escalation: bool,
+    schema_path: Path,
+    schema_digest: str,
+    task_text: str,
+    parent_id: str | None,
+    motivating_batch_id: str | None,
+):
+    """Generate a scaffold that actually compiles, with a bounded, same-revision repair loop
+    (`config.max_compile_retries`) when it doesn't the first time.
+
+    Added 2026-08-10 to close step 7's remaining exit-criterion-2 gap (routines/registry.md
+    2026-08-09: the G2 `dof_removed` permutation aborted with no scaffold, twice, because the
+    cheap-tier model referenced an unbound `const.target_height` and had no way to know it had --
+    the loop discarded that information instead of showing it back. This is a loop-structure
+    change in the sense loop-contract.md's "Expected shape of a revision step" diagram describes
+    (what feedback the loop gives before deciding to abort a revision), not a hand-tuned fix for
+    one permutation: the repair prompt below is generic over any `_SCAFFOLD_COMPILE_ERRORS`
+    message, not specific to `dof_removed` or to `const.target_height`.
+
+    Repair calls never escalate to the frontier tier (kept simple and cheap -- C6 already bounds
+    the happy path to one call per revision; this only adds calls when the happy path failed) and
+    are logged in the returned `calls` list like any other call, so cost accounting stays honest.
+
+    Raises the last `_SCAFFOLD_COMPILE_ERRORS`/construction exception if every attempt fails.
+    """
+
+    parsed, tier, calls = _generate_revision(prompt, config, allow_escalation=allow_escalation)
+    attempt = 0
+    while True:
+        candidate = _build_candidate(
+            parsed,
+            tier,
+            config,
+            schema_path=schema_path,
+            schema_digest=schema_digest,
+            task_text=task_text,
+            parent_id=parent_id,
+            motivating_batch_id=motivating_batch_id,
+        )
+        try:
+            _check_name_anchoring(candidate)
+            _check_name_uniqueness(candidate)
+            compiled_factory = _dry_run_compile(candidate, model, entities, config)
+            return candidate, compiled_factory, tier, calls, attempt
+        except _SCAFFOLD_COMPILE_ERRORS as exc:
+            if attempt >= config.max_compile_retries:
+                raise
+            attempt += 1
+            repair_prompt = _REPAIR_PROMPT.format(
+                entity_table=_entity_lines(entities),
+                grammar=_SYMBOL_GRAMMAR,
+                failed_json=json.dumps(
+                    {k: parsed.get(k, []) for k in
+                     ("reward_terms", "terminations", "curriculum", "randomization")},
+                    indent=2,
+                ),
+                error=str(exc),
+            )
+            content = _invoke(config.cheap_model, repair_prompt)
+            parsed = _parse_scaffold_json(content)
+            tier = "cheap"
+            calls = calls + ["cheap"]
+
+
+def _random_probe_policy(model: mujoco.MjModel, seed: int) -> Policy:
+    """A schema-agnostic rollout policy: bounded uniform noise per actuator, seeded. Not learned
+    and not claimed to be good (spec.md §2 puts policy quality out of scope for this spec) -- it
+    only needs to move the robot enough that rollout evidence is not universally the same
+    termination cause every episode. Uses each actuator's own `ctrlrange` rather than a fixed
+    per-schema constant, so it works unmodified whether it is driving dev-a, dev-b, or a G2
+    permutation of either."""
+
+    rng = np.random.default_rng(seed)
+    limited = model.actuator_ctrllimited.astype(bool)
+    lo = np.where(limited, model.actuator_ctrlrange[:, 0], -1.0)
+    hi = np.where(limited, model.actuator_ctrlrange[:, 1], 1.0)
+
+    def policy(constants: Mapping[str, float], step: int) -> np.ndarray:
+        return rng.uniform(lo, hi)
+
+    return policy
+
+
+def run_scaffold_loop(
+    schema_path: Path, task_text: str, *, config: ScaffoldLoopConfig
+) -> ScaffoldLoopResult:
+    """contracts/loop-contract.md `ScaffoldLoopRunner.__call__`. See the module docstring for
+    where each hard constraint (C1-C6) is enforced."""
+
+    schema_path = Path(schema_path)
+    schema_digest = "sha256:" + hashlib.sha256(schema_path.read_bytes()).hexdigest()
+    model, entities = load_model_and_entities(schema_path)
+    entity_table_text = _entity_lines(entities)
+    max_steps = min(config.step_budget, 500)  # see module docstring: step_budget is the
+    # contract's much larger training-step field; this run-time cap is the same kind of scaling
+    # step2_run.py/step5_run.py already apply to their own rollouts (max_steps=300), not a change
+    # to the contract's own numbers.
+
+    scaffolds: list[TrainingScaffold] = []
+    batches: list[RolloutBatch] = []
+    cost_usd_total = 0.0
+    calls_by_tier = {"cheap": 0, "frontier": 0}
+
+    parent_id: str | None = None
+    motivating_batch_id: str | None = None
+    current: TrainingScaffold | None = None
+
+    def _aborted(status: RunStatus, **extra: Any) -> ScaffoldLoopResult:
+        return ScaffoldLoopResult(
+            scaffolds=tuple(scaffolds),
+            batches=tuple(batches),
+            status=status,
+            cost={
+                "usd_total": round(cost_usd_total, 6),
+                "usd_ceiling": config.usd_ceiling,
+                "ceiling_hit": status == "aborted_cost",
+                "calls_by_tier": dict(calls_by_tier),
+                **extra,
+            },
+        )
+
+    for revision in range(config.max_revisions + 1):
+        # C5: checked before every call, not after -- a breach never starts a call it can't pay
+        # for, and the abort carries whatever was already produced rather than raising.
+        if cost_usd_total >= config.usd_ceiling:
+            return _aborted("aborted_cost")
+
+        if current is None:
+            prompt = _INITIAL_PROMPT.format(
+                entity_table=entity_table_text, task=task_text, grammar=_SYMBOL_GRAMMAR
+            )
+        else:
+            batch = batches[-1]
+            prompt = _REVISION_PROMPT.format(
+                entity_table=entity_table_text,
+                task=task_text,
+                grammar=_SYMBOL_GRAMMAR,
+                revision=revision - 1,
+                next_revision=revision,
+                current_scaffold_json=json.dumps(_scaffold_to_prompt_dict(current), indent=2),
+                episodes=batch.episodes,
+                termination_histogram=json.dumps(dict(batch.termination_histogram)),
+                contact_events=json.dumps(dict(batch.contact_events)),
+                joint_saturation=json.dumps({k: round(v, 3) for k, v in batch.joint_saturation.items()}),
+                success_rate=round(batch.success_rate, 3),
+            )
+
+        try:
+            candidate, compiled_factory, tier, calls, repairs = _produce_compiling_candidate(
+                prompt,
+                config,
+                model,
+                entities,
+                allow_escalation=current is not None,
+                schema_path=schema_path,
+                schema_digest=schema_digest,
+                task_text=task_text,
+                parent_id=parent_id,
+                motivating_batch_id=motivating_batch_id,
+            )
+        except (LoopCallError, ValueError, json.JSONDecodeError, KeyError, TypeError) as exc:
+            if isinstance(exc, _SCAFFOLD_COMPILE_ERRORS):
+                kind = f"failed to compile (after {config.max_compile_retries} repair attempt(s))"
+            elif isinstance(exc, (LoopCallError, json.JSONDecodeError)):
+                kind = "call failed"
+            else:
+                kind = "produced an invalid scaffold"
+            return _aborted("aborted_error", error=f"revision {revision} {kind}: {exc}")
+
+        for call_tier in calls:
+            calls_by_tier[call_tier] += 1
+        # Local substitute providers (routines/registry.md) report no per-call cost; a real
+        # provider's per-call spend would accumulate into cost_usd_total here instead of the
+        # literal 0.0 every local call reports today.
+        cost_usd_total += 0.0
+        if repairs:
+            calls_by_tier["compile_repairs"] = calls_by_tier.get("compile_repairs", 0) + repairs
+
+        scaffolds.append(candidate)
+        current = candidate
+
+        if revision == config.max_revisions:
+            break
+
+        batch = run_batch(
+            candidate,
+            model,
+            compiled_factory,
+            _random_probe_policy(model, config.seed + revision),
+            batch_id=f"rb_{uuid.uuid4().hex[:12]}",
+            episodes=config.episodes_per_batch,
+            max_steps=max_steps,
+            seed=config.seed + revision,
+        )
+        batches.append(batch)
+        if (
+            config.success_stop_threshold is not None
+            and batch.success_rate >= config.success_stop_threshold
+        ):
+            break
+        parent_id = candidate.scaffold_id
+        motivating_batch_id = batch.batch_id
+
+    return ScaffoldLoopResult(
+        scaffolds=tuple(scaffolds),
+        batches=tuple(batches),
+        status="completed",
+        cost={
+            "usd_total": round(cost_usd_total, 6),
+            "usd_ceiling": config.usd_ceiling,
+            "ceiling_hit": False,
+            "calls_by_tier": dict(calls_by_tier),
+        },
+    )
+
+
+__all__ = ["LOOP_NAME", "LoopCallError", "ScaffoldLoopConfig", "ScaffoldLoopResult", "run_scaffold_loop"]

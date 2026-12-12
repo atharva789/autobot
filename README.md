@@ -53,19 +53,50 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-08-03** · build order: steps 1–3 partially implemented · first local run recorded
+**2026-12-12** · build order: still 7/8 · research day — proposed a new increment (not executed today)
 
-First smoke of the loop ran locally on a substitute provider (Haiku via the repo's `claude-code`
-adapter, subscription auth, $0 API spend), pending OpenAI credits. One evidence-dense call emitted
-a 5-reward-term, 4-termination scaffold for schema `dev-a`; **G1 passed at score 1.0**
-(21/21 symbols resolved). The G1 resolver carries 6 passing tests, including proof it fails
-scaffolds with fabricated entities. Evidence:
-[`run.json`](.runs/loop_research/2026-08-03T01-42-44Z_smoke_19ffde/run.json).
+Same v1/v2 near-miss as essentially every firing since 2026-08-05: bootstrap delivered
+`daily-loop-research.v1.md` verbatim (confirmed live via `get_trigger` on
+`trig_012k5hZBEfTpeyTjTaJ2aGcb`: `updated_at` unchanged since 2026-10-27, **129 days** since `v2`
+shipped 2026-08-05, still not repointed). Read `spec.md`/`plan.md` §7 against a bare `master`
+checkout, concluded step 1 ("`TrainingScaffold` schema and compiler-to-MuJoCo") was next, and wrote
+a full duplicate — `packages/research/loop_research/{expr.py,compiler.py}`, a hand-written `dev-a`
+baseline, a `records.py` loader addition, 18 new tests (15 passing, 3 mujoco-gated skipped — no
+`mujoco` in this sandbox) — before running step 0 (`git fetch origin routine/experiments`,
+`gh api repos/.../pulls`), which surfaced `routine/experiments` 142 commits ahead of `master`, PR
+#6 open, build order already 7/8, under a long-established, incompatible module layout
+(`mujoco_compiler.py`/`scaffold.py`/`symbols.py`/`scaffold_loop.py`). Caught before any `git add`:
+`git stash push -u`, `git checkout -B routine-experiments-inspect origin/routine/experiments`,
+`git stash drop` once the real branch's own implementation was confirmed far more mature. No
+partial work leaked onto this branch.
 
-Honest boundaries: no MuJoCo compilation or training has run (step 1's gate is unmet); dev-b and
-both holdout schemas do not exist yet; the negative control (step 4) is not implemented, so G1's
-pass is not yet calibrated against a cheating loop. A daily local budget check unlocks the OpenAI
-compute plane when credits exceed $500 ([`budget log`](routines/budget-log.md)).
+Build order confirmed still 7/8; step 8 still externally blocked on
+`evals/policy_synthesis/holdout/` (checked by filename listing only, no content read).
+`experiments/queue/` had no unexecuted item waiting (2026-08-08 through 2026-12-10's manifests are
+all already executed, per their own `executed`/`outcome` fields and `routines/registry.md`), so
+today proposes a new one rather than executing an old one.
+
+**Proposal:** [2026-12-12's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-12-g3-naming-vocabulary-recheck.md)
+— decompose **G3** (dev-a vs dev-b) into `structural_diff.py`'s four weighted components for the
+first time ever (every prior decomposition, 2026-12-02/2026-12-04, covered G2 only). Grounded in a
+concrete, confirmed fact: `dev-a.xml` and `dev-b.xml` share byte-identical leaf entity names for
+the task's own domain vocabulary (`payload`, `payload_center`, `grip_center`, `shelf_target` —
+checked today by `grep` against both files, not a holdout path). Under 2026-12-06's closed-
+vocabulary naming template (`name = f"{role}__{leaf}"`, `role` from a fixed schema-agnostic
+8-token set), a reward term about the payload on either schema is plausibly named identically —
+untested against G3 by any recheck since that change landed. Proposes a new, read-only
+characterization script (`g3_naming_recheck.py`, no change to any gate/loop/contract file), scored
+5/5 on every rubric dimension (falsifiability, grounding, scope, cost, cheat-resistance) — queued
+as [`experiments/queue/2026-12-12.yaml`](experiments/queue/2026-12-12.yaml) for a future firing to
+execute.
+
+No gate/τ/rubric/diff-formula code touched. No `holdout-a`/`holdout-b` content read (filename
+listing only). PR #6 checked live: draft, `mergeable_state: clean`, 142 commits (143 once this
+firing's commit lands), 78 comments, 0 human reviews, **132 days open**. No push notification sent
+for the bootstrap-staleness/PR-backlog facts: both are unchanged in kind from every entry since
+2026-08-05/2026-08-10, and re-notifying for unchanged facts would be the "routine re-paging" prior
+entries warned against. See `routines/registry.md` for the full reasoning, including today's
+near-miss in detail.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
@@ -230,7 +261,9 @@ Next.js + optional Electron shell                    FastAPI + RobotWorkspaceSDK
                                                         |
                                              packages/research
                                              strategies, prompts,
-                                             experiments, metrics, storage
+                                             experiments, metrics, storage,
+                                             loop_research (spec 012 — schema-conditioned
+                                             policy synthesis, self-contained)
 ```
 
 Allowed dependency directions:
@@ -328,10 +361,13 @@ apps/
 packages/
 ├── pipeline/                    shared deterministic robotics kernel
 └── research/                    loops, strategies, experiments, metrics, prompts, agent eval POC
+    └── loop_research/           spec 012 — TrainingScaffold, MuJoCo compiler, G1-G4 gates
 
 specs/                           Spec Kit feature directories and acceptance contracts
 tests/                           backend, pipeline, research, and frontend-contract tests
 evals/                           protected robot-design tasks plus trace/loop evaluation tooling
+├── policy_synthesis/dev/        spec 012 development schemas (dev-a; dev-b not yet added)
+└── policy_synthesis/holdout/    spec 012 held-out schemas — generalization test, untouched by design
 supabase/migrations/             hosted schema history and grammar catalog migrations
 docs/                            detailed GitBook-compatible documentation
 ```
