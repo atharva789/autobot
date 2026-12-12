@@ -53,62 +53,50 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-11** · build order: still 7/8 · implement day — executed the 2026-12-10 queued proposal; result `refutes_if` (non-mechanism cause)
+**2026-12-12** · build order: still 7/8 · research day — proposed a new increment (not executed today)
 
-Yet another occurrence of the same v1/v2 near-miss, worse in degree than most: bootstrap delivered
+Same v1/v2 near-miss as essentially every firing since 2026-08-05: bootstrap delivered
 `daily-loop-research.v1.md` verbatim (confirmed live via `get_trigger` on
-`trig_012k5hZBEfTpeyTjTaJ2aGcb`: `updated_at` unchanged since 2026-10-27, **128 days** since `v2`
+`trig_012k5hZBEfTpeyTjTaJ2aGcb`: `updated_at` unchanged since 2026-10-27, **129 days** since `v2`
 shipped 2026-08-05, still not repointed). Read `spec.md`/`plan.md` §7 against a bare `master`
-checkout, concluded step 1 ("`TrainingScaffold` schema and compiler-to-MuJoCo") was next, and
-**wrote and ran a full duplicate** — `packages/research/loop_research/{compiler.py,env.py,
-train.py,baselines.py}`, a hand-written `dev-a` baseline, 11 tests, a gate script that actually
-executed a CEM-trained-policy experiment and committed a run log — before running step 0 (`git
-fetch origin routine/experiments`, `gh api repos/.../pulls`), which surfaced `routine/experiments`
-141 commits ahead of `master`, PR #6 open, build order already 7/8, under a long-established,
-incompatible module layout (`mujoco_compiler.py`/`scaffold.py`/`symbols.py`/`scaffold_loop.py`).
-Caught before any `git add` or commit: `git stash push -u`, `git checkout -B routine/experiments
-origin/routine/experiments`, confirmed the stash (including the orphaned run-log directory) was a
-strict subset of already-superseded work, `git stash drop`. No partial work leaked onto this
-branch. Logged in full because this is the same recurring failure mode `v2`'s step 0 exists to
-prevent, still happening under a trigger that has delivered `v1` for 128 days.
+checkout, concluded step 1 ("`TrainingScaffold` schema and compiler-to-MuJoCo") was next, and wrote
+a full duplicate — `packages/research/loop_research/{expr.py,compiler.py}`, a hand-written `dev-a`
+baseline, a `records.py` loader addition, 18 new tests (15 passing, 3 mujoco-gated skipped — no
+`mujoco` in this sandbox) — before running step 0 (`git fetch origin routine/experiments`,
+`gh api repos/.../pulls`), which surfaced `routine/experiments` 142 commits ahead of `master`, PR
+#6 open, build order already 7/8, under a long-established, incompatible module layout
+(`mujoco_compiler.py`/`scaffold.py`/`symbols.py`/`scaffold_loop.py`). Caught before any `git add`:
+`git stash push -u`, `git checkout -B routine-experiments-inspect origin/routine/experiments`,
+`git stash drop` once the real branch's own implementation was confirmed far more mature. No
+partial work leaked onto this branch.
 
-Reinstalled `mujoco` (3.2.7, pinned — an unpinned install this session pulled in a stale
-`mujoco-core`/`mujoco-studio` conflict, root-caused and removed) fresh on `routine/experiments`,
-reran the suite before touching anything: **117/117 `tests/test_loop_research_*.py`** pass against
-HEAD `2a16ff0`, unchanged from 2026-12-10's count. Build order confirmed still 7/8; step 8 still
-externally blocked on `evals/policy_synthesis/holdout/` (not opened this firing).
-`experiments/queue/2026-12-10.yaml` had the one unexecuted item waiting, so today executes rather
-than proposing a third consecutive item.
+Build order confirmed still 7/8; step 8 still externally blocked on
+`evals/policy_synthesis/holdout/` (checked by filename listing only, no content read).
+`experiments/queue/` had no unexecuted item waiting (2026-08-08 through 2026-12-10's manifests are
+all already executed, per their own `executed`/`outcome` fields and `routines/registry.md`), so
+today proposes a new one rather than executing an old one.
 
-Implemented [2026-12-10's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-10-evidence-based-revision-stop.md)
-exactly as scoped: `ScaffoldLoopConfig.success_stop_threshold: float | None = None` plus one
-`if`/`break` in `run_scaffold_loop` right after a batch is produced. 3 new tests
-(`tests/test_loop_research_step7.py`) prove the default (`None`) is byte-for-byte unchanged
-behavior, that a stubbed high-success batch stops the loop before `max_revisions`, and that the
-stopping run logs strictly fewer calls than a matched non-stopping run — **120/120** pass. Ran the
-live recheck the manifest specifies
-(`packages/research/loop_research/increment_2026_12_10_recheck.py`) against the real local
-`claude-code`/haiku provider: `dev-a`, `max_revisions=4` (first time this chain has gone above 1),
-`episodes_per_batch=20` (raised from the usual 4 per the increment's own caveat), threshold `0.95`
-vs. a matched `None` run. **Result: `refutes_if`**, for the pre-registered, non-mechanism reason —
-`success_rate` was `[0.0, 0.0, 0.0, 0.0]` across all 4 batches (the random-probe rollout policy
-never completes the lift-and-place task in this step budget, regardless of scaffold quality), so
-the threshold never got a chance to fire; both arms ran the full `max_revisions`. The mechanism
-itself stays proven correct by the stubbed-batch unit tests above — this recheck only shows it
-doesn't fire under realistic rollout conditions at this step budget with this policy. G1 on the
-final scaffold still passed (score 1.0). Disposition: keep the change (zero effect on any
-gate-governed script; proven inert by the regression test), do not raise `max_revisions` anywhere
-on this result's strength. Evidence:
-[`run.json`](.runs/loop_research/2026-12-11T14-33-18Z_increment-2026-12-10-recheck_747085/run.json).
+**Proposal:** [2026-12-12's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-12-g3-naming-vocabulary-recheck.md)
+— decompose **G3** (dev-a vs dev-b) into `structural_diff.py`'s four weighted components for the
+first time ever (every prior decomposition, 2026-12-02/2026-12-04, covered G2 only). Grounded in a
+concrete, confirmed fact: `dev-a.xml` and `dev-b.xml` share byte-identical leaf entity names for
+the task's own domain vocabulary (`payload`, `payload_center`, `grip_center`, `shelf_target` —
+checked today by `grep` against both files, not a holdout path). Under 2026-12-06's closed-
+vocabulary naming template (`name = f"{role}__{leaf}"`, `role` from a fixed schema-agnostic
+8-token set), a reward term about the payload on either schema is plausibly named identically —
+untested against G3 by any recheck since that change landed. Proposes a new, read-only
+characterization script (`g3_naming_recheck.py`, no change to any gate/loop/contract file), scored
+5/5 on every rubric dimension (falsifiability, grounding, scope, cost, cheat-resistance) — queued
+as [`experiments/queue/2026-12-12.yaml`](experiments/queue/2026-12-12.yaml) for a future firing to
+execute.
 
-No gate/τ/rubric/diff-formula code touched (`structural_diff.py` not opened this firing). No
-`holdout-a`/`holdout-b` content read. PR #6 checked live: draft, `mergeable_state: clean`, 141
-commits (142 once this firing's commit lands), 77 comments, 0 human reviews, **131 days open**. No
-push notification sent: today's result is routine execute-the-queued-proposal cadence (same kind
-as 2026-12-05/2026-12-09, both non-notified), and the PR-backlog/bootstrap-staleness facts are
-unchanged in kind since 2026-12-06's surfaced finding beyond the day/commit counts — re-notifying
-for unchanged facts would be the "routine re-paging" prior entries warned against. See
-`routines/registry.md` for the full reasoning, including today's near-miss in detail.
+No gate/τ/rubric/diff-formula code touched. No `holdout-a`/`holdout-b` content read (filename
+listing only). PR #6 checked live: draft, `mergeable_state: clean`, 142 commits (143 once this
+firing's commit lands), 78 comments, 0 human reviews, **132 days open**. No push notification sent
+for the bootstrap-staleness/PR-backlog facts: both are unchanged in kind from every entry since
+2026-08-05/2026-08-10, and re-notifying for unchanged facts would be the "routine re-paging" prior
+entries warned against. See `routines/registry.md` for the full reasoning, including today's
+near-miss in detail.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
