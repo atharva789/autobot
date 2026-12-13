@@ -54,8 +54,19 @@ refutes_if: >
   No (role, leaf) collision occurs between the two sides' actual reward terms, or D stays within
   the 0.19 noise floor of the 0.7896 baseline despite the shared leaf names.
 cost_estimate_usd: 0.0
-status: queued
+status: executed
+executed: 2026-12-13
+result_run: .runs/loop_research/2026-12-13T14-22-09Z_g3-naming-recheck_807bd1/run.json
+outcome: refutes_if
+outcome_note: >
+  3 real (role, leaf) name collisions occurred between dev-a and dev-b's reward terms
+  (alignment__grip_center, bonus__shelf_target, progress__shelf_target -- read from the result
+  run's control.dev_a_reward_term_names/dev_b_reward_term_names), confirming the mechanism in
+  section 1 is reachable in practice. But D=0.7182 stayed within the 0.19 noise floor of the
+  0.7896 baseline (drop of 0.0714) and cleared tau=0.0278 by ~25.8x; G3 passed. Per the
+  pre-registered refutes_if criterion, this run does not show the naming change threatening G3's
+  margin. One firing, one seed -- not a claim the collision rate or margin is stable across
+  repeated runs. See the increment's new section 6 for full detail.
 note: >
-  Not yet run; not yet implemented. Proposed 2026-12-12, same propose/execute split every prior
-  increment in this chain has used. This manifest records the proposal for whichever runner picks
-  it up first.
+  Proposed 2026-12-12, executed 2026-12-13, same propose/execute split every prior increment in
+  this chain has used.

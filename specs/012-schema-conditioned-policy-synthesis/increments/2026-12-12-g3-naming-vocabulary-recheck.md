@@ -167,6 +167,42 @@ All ≥ 3 — queued, not discarded.
 
 ## 6. Outcome
 
-Not yet run. No compute-plane run exists (`OPENAI_API_KEY` unset); this manifest records the
-proposal for whichever runner (local-substitute or compute-plane) picks it up first, per this
-chain's established propose/execute split.
+**Executed 2026-12-13**, against the real local `claude-code`/haiku substitute provider (no
+`OPENAI_API_KEY`; $0 metered spend), 4 cheap-tier calls total (2 schemas × `_CONFIG_G3`'s
+`max_revisions=1`). Script: `packages/research/loop_research/g3_naming_recheck.py`. Committed
+run: [`.runs/loop_research/2026-12-13T14-22-09Z_g3-naming-recheck_807bd1/run.json`](../../../.runs/loop_research/2026-12-13T14-22-09Z_g3-naming-recheck_807bd1/run.json).
+
+**The feared collision is real, not hypothetical.** The live model independently produced three
+exact `(role, leaf)` name matches between dev-a and dev-b's final scaffolds —
+`alignment__grip_center`, `bonus__shelf_target`, `progress__shelf_target` — out of 8 dev-a terms
+and 9 dev-b terms (read from `run.json`'s `control.dev_a_reward_term_names` /
+`dev_b_reward_term_names`, not asserted). §1's risk was grounded in shared leaf names being
+*plausible*; this run shows the live loop actually lands on them, on a single real firing.
+
+**But the margin did not collapse.** Component decomposition (`control.component_decomposition`,
+read from `run.json`): `term_names=0.7857`, `symbol_set=0.6957`, `termination_causes=0.5`,
+`weight_distance=0.8667`, aggregate `D=0.7182`. Against the pre-registered criteria (§4):
+
+- `D=0.7182` vs. the `0.7896` baseline (`2026-12-02T14-17-59Z_step7_b77f5f`) is a `0.0714` drop —
+  *under* the `0.19` documented noise floor, so this reads as within this chain's own established
+  day-to-day variance, not a naming-driven regression.
+- `D/tau = 0.7182 / 0.0278 ≈ 25.8`×, an enormous margin — G3 passed (`gates.json`: `passed: true`).
+- `term_names` itself (`0.7857`) is well above its own floor of 0 despite the three collisions:
+  5/8 dev-a names and 6/9 dev-b names are still unique to their own schema, so the eight-token
+  role vocabulary plus schema-specific leaves (`m_finger_left`/`j_elbow` vs. `a_jaw`/`z_slide`,
+  etc.) kept enough of the jaccard distance intact.
+
+**Outcome: `refutes_if`** (`run.json`'s `control.outcome`, computed by the script from the
+criteria above, not hand-classified): a real collision occurred, but `D` stayed within the noise
+floor of the pre-change baseline. Per §4's own framing, this means `symbol_set`/
+`termination_causes` plus whatever role/leaf diversity the live model chose were already enough
+to keep G3 clear this run — the same kind of slack 2026-12-02 found for G2 even when `term_names`
+degenerates further than it did here.
+
+**What this does and doesn't establish.** This is one firing, one seed (`_CONFIG_G3`'s `seed=7`,
+unchanged). It does not establish the collision rate across repeated runs, nor that `D` would stay
+clear of `tau` under every future model response — it establishes that the specific failure mode
+§1 named is reachable in practice and that, at least once, it did not threaten the gate. Per §3,
+no naming/weight/τ change is proposed from this result; if a future run shows `D` drifting toward
+`tau` under the same naming scheme, that would be new evidence for a follow-up increment, not
+reopened here.

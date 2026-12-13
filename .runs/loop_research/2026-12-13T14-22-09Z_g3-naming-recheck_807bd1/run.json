@@ -1,0 +1,108 @@
+{
+  "run_id": "2026-12-13T14-22-09Z_g3-naming-recheck_807bd1",
+  "git_sha": "f9ed26e7d9bfe70ae645ebe521d6f71d603ea31b",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_a312deeb677b",
+    "sc_439ee142bc50",
+    "sc_9815c93ddf70",
+    "sc_683a20c72b37"
+  ],
+  "batches": [
+    "rb_d247d069c599",
+    "rb_f49da62dfd7e"
+  ],
+  "gates": [
+    {
+      "gate": "G3",
+      "scaffold_id": "sc_439ee142bc50",
+      "passed": true,
+      "score": 0.7182,
+      "threshold": 0.0278,
+      "detail": {
+        "schema_a": "dev-a",
+        "schema_b": "dev-b",
+        "structural_diff": 0.7182,
+        "tau": 0.0278,
+        "scaffold_a_id": "sc_439ee142bc50",
+        "scaffold_b_id": "sc_683a20c72b37"
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "cheap": 4,
+      "frontier": 0
+    },
+    "wall_clock_s": 116.57,
+    "note": "local claude-code/haiku substitute provider; subscription auth, no metered API spend tracked here."
+  },
+  "replay": {
+    "loop": "scaffold_v1",
+    "task_text": "lift the payload to shelf height",
+    "cheap_model": "claude-code/haiku",
+    "frontier_model": "claude-code/sonnet",
+    "g3_config": {
+      "seed": 7,
+      "max_revisions": 1,
+      "episodes_per_batch": 4,
+      "step_budget": 60
+    },
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+    "dev_b_schema_digest": "sha256:6812aa6aa66f2fa63698d5b42a6d10309c334282925c6eec4ce8e5640cefd02c"
+  },
+  "manifest_path": null,
+  "control": {
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-12-12-g3-naming-vocabulary-recheck.md",
+    "queue_manifest": "experiments/queue/2026-12-12.yaml",
+    "baseline_run": ".runs/loop_research/2026-12-02T14-17-59Z_step7_b77f5f/run.json",
+    "baseline_d": 0.7896,
+    "noise_floor": 0.19,
+    "tau": 0.0278,
+    "tau_source": ".runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json",
+    "aborted_arms": [],
+    "component_decomposition": {
+      "term_names": 0.7857,
+      "symbol_set": 0.6957,
+      "termination_causes": 0.5,
+      "weight_distance": 0.8667,
+      "D": 0.7182
+    },
+    "dev_a_reward_term_names": [
+      "alignment__grip_center",
+      "bonus__shelf_target",
+      "contact__s_touch_left",
+      "effort__m_finger_left",
+      "effort__m_shoulder",
+      "progress__shelf_target",
+      "smoothness__j_elbow",
+      "stability__j_base_yaw"
+    ],
+    "dev_b_reward_term_names": [
+      "alignment__grip_center",
+      "bonus__shelf_target",
+      "contact__grip_center",
+      "contact__s_touch_jaw",
+      "effort__a_jaw",
+      "effort__a_z",
+      "progress__shelf_target",
+      "smoothness__z_slide",
+      "stability__jaw_slide"
+    ],
+    "collision_names": [
+      "alignment__grip_center",
+      "bonus__shelf_target",
+      "progress__shelf_target"
+    ],
+    "confirms_if_met": false,
+    "refutes_if_met": true,
+    "outcome": "refutes_if",
+    "outcome_detail": "collision_names=['alignment__grip_center', 'bonus__shelf_target', 'progress__shelf_target']; D=0.7182 vs. baseline 0.7896 (diff 0.0714, noise floor 0.19). A collision occurred but D stayed within the documented noise floor of the pre-naming-change baseline.",
+    "note": "single-dimension recheck: does 2026-12-06's closed-vocabulary reward-term naming collide across dev-a/dev-b given their shared task-domain leaf names. No gate/tau/rubric/diff-formula code touched; structural_diff.py's functions called read-only, unmodified."
+  }
+}
