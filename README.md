@@ -53,49 +53,43 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-13** · build order: still 7/8 · research day — executed 2026-12-12's queued proposal (G3 naming-vocabulary recheck); outcome `refutes_if`
+**2026-12-14** · build order: still 7/8 · research day — proposed a new increment (stagnation-triggered tier escalation); not executed today
 
-Same v1/v2 near-miss as essentially every firing since 2026-08-05: bootstrap delivered
-`daily-loop-research.v1.md` verbatim (confirmed live via `get_trigger` on
-`trig_012k5hZBEfTpeyTjTaJ2aGcb`: `updated_at` unchanged since 2026-10-27, **130 days** since `v2`
-shipped 2026-08-05, still not repointed). Read `spec.md`/`plan.md` §7 against a bare `master`
-checkout, concluded step 1 ("`TrainingScaffold` schema and compiler-to-MuJoCo") was next, and wrote
-a full duplicate (`packages/research/loop_research/compiler.py`, a hand-written `dev-a` baseline,
-a `__init__.py` export addition, one new test file) before running step 0
-(`git fetch origin`, `git log --oneline` between `origin/master` and `origin/routine/experiments`,
-`gh api repos/.../pulls`), which surfaced `routine/experiments` 143 commits ahead of `master`, PR
-#6 open, build order already 7/8, under the long-established, incompatible module layout
-(`mujoco_compiler.py`/`scaffold.py`/`symbols.py`/`scaffold_loop.py`). Caught before any `git add`:
-reverted `__init__.py`, deleted the duplicate files, `git checkout routine/experiments`. No partial
-work leaked onto this branch.
+Step 0 run *before* reading the build order this time (`git fetch origin routine/experiments`,
+`git log origin/routine/experiments --oneline --not origin/master`, `gh api repos/.../pulls` +
+`/pulls/6`): confirmed `routine/experiments` is the branch to work from and checked it out first —
+no duplicate-implementation detour, unlike most firings since 2026-08-05 (bootstrap still delivers
+`daily-loop-research.v1.md` verbatim; `get_trigger` on `trig_012k5hZBEfTpeyTjTaJ2aGcb` shows
+`updated_at` unchanged since 2026-10-27, **131 days** since `v2` shipped 2026-08-05, still not
+repointed — unchanged fact, not re-flagged as new).
 
-Build order confirmed still 7/8; step 8 still externally blocked on
-`evals/policy_synthesis/holdout/` (not opened this firing — not even by filename listing). Found
-one unexecuted item waiting, `experiments/queue/2026-12-12.yaml` (2026-12-12's proposal), so today
-executes rather than proposing a third consecutive new item.
+Build order (`plan.md` §7) confirmed still 7/8; step 8 still externally blocked on
+`evals/policy_synthesis/holdout/` (not opened this firing, no listing or read of any kind). Checked
+`experiments/queue/` for an unexecuted item first: every manifest from `2026-08-08` through
+`2026-12-12` already carries `executed`/`outcome` fields, so today proposes rather than executes.
 
-**Executed:** [2026-12-12's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-12-g3-naming-vocabulary-recheck.md)
-— decomposed **G3** (dev-a vs dev-b) into `structural_diff.py`'s four weighted components for the
-first time, via a new read-only script, `g3_naming_recheck.py` (no gate/loop/contract code
-touched). Ran for real against the local `claude-code`/haiku substitute provider (4 cheap-tier
-calls, $0 metered spend). **The feared collision is real**: the live model produced three exact
-`(role, leaf)` reward-term name matches between dev-a and dev-b —
-`alignment__grip_center`, `bonus__shelf_target`, `progress__shelf_target` — out of 8/9 terms
-respectively. **But the margin held**: `D=0.7182` (`term_names=0.7857`, `symbol_set=0.6957`,
-`termination_causes=0.5`, `weight_distance=0.8667`), only `0.0714` below the `0.7896` baseline —
-inside the `0.19` documented noise floor — and G3 passed, clearing `tau=0.0278` by roughly 25.8×.
-Outcome: `refutes_if`, per the increment's own pre-registered criteria. Evidence:
-[`run.json`](.runs/loop_research/2026-12-13T14-22-09Z_g3-naming-recheck_807bd1/run.json),
-[`gates.json`](.runs/loop_research/2026-12-13T14-22-09Z_g3-naming-recheck_807bd1/gates.json).
-One firing, one seed — not a claim the collision rate or margin is stable across repeated runs;
-no naming/weight/τ change proposed from this result (increment §3).
+**Proposed:** [2026-12-14's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-14-stagnation-triggered-tier-escalation.md)
+— targets "when model tiers escalate" (plan.md §5). `calls_by_tier` across every committed
+`.runs/loop_research/*/run.json` shows frontier-tier escalation (driven solely by the cheap
+model's own self-report, `scaffold_loop.py:389-393`) has fired in exactly **2** revisions ever
+(`2026-08-11T13-56-25Z_step7_9fc352`; `2026-12-11T14-33-18Z_increment-2026-12-10-recheck_747085`'s
+`control.matched_arm`). Running `structural_diff.py`'s own `structural_diff()` today against the
+one run with a real parent→child revision pair on record: **both** the self-report-escalated
+revision (`D=0.0225`) and the cheap-only one (`D=0.0`) produced a child scaffold diffing from its
+parent by less than `τ=0.0278` — the one historical case of escalation firing did not produce a
+structurally real change by the gates' own yardstick. Proposal: an opt-in
+`stagnation_escalation` flag that forces one frontier regeneration when a cheap-tier revision's
+`structural_diff` from its parent falls below `τ`, logged in a new, separately-tracked
+`calls_by_tier["frontier_stagnation"]` bucket. Scored 5/5 on every rubric dimension
+(`contracts/eval-contract.md`); queued as
+[`experiments/queue/2026-12-14.yaml`](experiments/queue/2026-12-14.yaml) for a future firing to
+implement and execute. No gate/τ/rubric/diff-formula code touched today — only read.
 
-No gate/τ/rubric/diff-formula code touched. No `holdout-a`/`holdout-b` content read or listed. PR
-#6 checked live: draft, `mergeable_state: clean`, 143 commits (144 once this firing's commit
-lands), 79 comments, 0 human reviews, **133 days open**. No push notification sent for the
-bootstrap-staleness/PR-backlog facts: both are unchanged in kind from every entry since
-2026-08-05/2026-08-10, and re-notifying for unchanged facts would be the "routine re-paging" prior
-entries warned against. See `routines/registry.md` for the full reasoning.
+No `holdout-*` content read or listed. PR #6 checked live: draft, `mergeable_state: clean`, 144
+commits (145 once this firing's commit lands), 80 comments, 0 human reviews, **134 days open**. No
+push notification sent: the bootstrap-staleness/PR-backlog facts are unchanged in kind from every
+entry since 2026-08-05/2026-08-10, and re-notifying for unchanged facts would be the "routine
+re-paging" prior entries warned against. See `routines/registry.md` for the full reasoning.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
