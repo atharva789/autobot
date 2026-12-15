@@ -626,3 +626,190 @@ def test_success_stop_threshold_uses_strictly_fewer_calls_than_a_matched_non_sto
     assert stopped_calls < full_calls
     assert len(stopped.scaffolds) < len(full.scaffolds)
     assert full.status == "completed"  # the matched run must actually reach max_revisions
+
+
+# ---------------------------------------------------------------------------------------------
+# Increment 2026-12-14 -- stagnation-triggered tier escalation.
+#
+# `_revision_reply_json()` spreads `**_initial_reply_json()` unchanged by default, so every
+# existing fixture reply already yields a child scaffold structurally identical to its parent
+# (D=0.0) -- exactly the stagnant shape the increment's own grounding found in the one historical
+# self-report escalation. That makes these fixtures a deterministic trigger for the new check with
+# no new fixture needed.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_generate_revision_force_frontier_skips_self_report_and_logs_frontier_stagnation() -> None:
+    """Unit-level: `force_frontier` calls the frontier model unconditionally -- no cheap call, no
+    `restructure_required` check -- and its call is logged as `"frontier_stagnation"`, not
+    `"frontier"`, even though the `tier` it returns is the real `ModelTier` ("frontier")."""
+
+    def fake_invoke(provider_model: str, prompt: str) -> str:
+        assert provider_model == "claude-code/sonnet"
+        return json.dumps(_revision_reply_json(restructure_required=False))
+
+    config = ScaffoldLoopConfig()
+    with patch.object(scaffold_loop, "_invoke", side_effect=fake_invoke):
+        parsed, tier, calls = _generate_revision(
+            "prompt", config, allow_escalation=False, force_frontier=True
+        )
+
+    assert tier == "frontier"
+    assert calls == ["frontier_stagnation"]
+
+
+def test_stagnation_escalation_requires_a_tau_before_any_call() -> None:
+    """ScaffoldLoopConfig docstring / increment 2026-12-14: `stagnation_tau=None` with the flag on
+    must fail fast, before any model call -- never silently behave as if the check can't fire."""
+
+    config = ScaffoldLoopConfig(stagnation_escalation=True, stagnation_tau=None)
+    with patch.object(scaffold_loop, "_invoke", side_effect=AssertionError("must not be called")):
+        with pytest.raises(ValueError, match="stagnation_tau"):
+            run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+
+def test_stagnation_escalation_false_preserves_existing_behavior() -> None:
+    """Confirms_if (a), mirroring `success_stop_threshold`'s own 2026-12-10 proof: at the default
+    (`False`), today's change must be byte-for-byte inert."""
+
+    def run(config: ScaffoldLoopConfig) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))):
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    default_result = run(ScaffoldLoopConfig(max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0))
+    explicit_false_result = run(
+        ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0, stagnation_escalation=False
+        )
+    )
+
+    assert default_result.status == explicit_false_result.status == "completed"
+    assert default_result.cost["calls_by_tier"] == explicit_false_result.cost["calls_by_tier"]
+    assert "frontier_stagnation" not in default_result.cost["calls_by_tier"]
+
+
+def test_stagnation_escalation_fires_on_a_candidate_identical_to_its_parent() -> None:
+    """Confirms the mechanism can fire at all: the stubbed revision reply is structurally
+    identical to its parent (D=0.0, below any positive tau), so with the flag on the loop must
+    force exactly one frontier regeneration, logged in the new bucket, and the accepted candidate
+    must be the frontier-produced one."""
+
+    calls = [
+        _initial_reply_json(),
+        _revision_reply_json(),  # cheap call for the revision -- identical structure, D=0
+        _revision_reply_json(),  # forced frontier regeneration's reply
+    ]
+
+    def fake_invoke(provider_model: str, prompt: str) -> str:
+        return json.dumps(calls.pop(0))
+
+    config = ScaffoldLoopConfig(
+        max_revisions=1,
+        episodes_per_batch=2,
+        step_budget=40,
+        seed=0,
+        stagnation_escalation=True,
+        stagnation_tau=0.0278,  # the committed tau (.runs/loop_research/2026-08-06T.../run.json)
+    )
+    with patch.object(scaffold_loop, "_invoke", side_effect=fake_invoke):
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    assert result.cost["calls_by_tier"]["frontier_stagnation"] == 1
+    assert result.cost["calls_by_tier"]["cheap"] == 2  # initial + the stagnant cheap attempt
+    assert result.cost["calls_by_tier"]["frontier"] == 0  # self-report path never fired
+    revised = result.scaffolds[1]
+    assert revised.provenance.model_tier == "frontier"
+
+
+def test_stagnation_check_skipped_when_self_report_already_escalated_this_revision() -> None:
+    """The condition is `tier == "cheap"`: if self-report already escalated this same revision to
+    the frontier tier, the stagnation check must not fire a second, redundant frontier call even
+    though the self-report-produced candidate is itself stagnant relative to its parent."""
+
+    replies = [
+        _initial_reply_json(),
+        _revision_reply_json(restructure_required=True),  # cheap call: asks to escalate
+        _revision_reply_json(restructure_required=False),  # self-report frontier call, still D=0
+    ]
+
+    def fake_invoke(provider_model: str, prompt: str) -> str:
+        return json.dumps(replies.pop(0))
+
+    config = ScaffoldLoopConfig(
+        max_revisions=1,
+        episodes_per_batch=2,
+        step_budget=40,
+        seed=0,
+        stagnation_escalation=True,
+        stagnation_tau=0.5,  # generous -- would fire if the check ran at all
+    )
+    with patch.object(scaffold_loop, "_invoke", side_effect=fake_invoke):
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.cost["calls_by_tier"]["frontier"] == 1
+    assert result.cost["calls_by_tier"].get("frontier_stagnation", 0) == 0
+
+
+def test_stagnation_escalation_costs_exactly_one_more_call_than_a_matched_run() -> None:
+    """Module docstring: 'at most one extra call for this revision, the same shape the existing
+    self-report path already has.' Against a matched run with the flag off, the escalating run
+    must log exactly one additional call -- not two, not an unbounded repair loop."""
+
+    def run(stagnation_escalation: bool) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))):
+            config = ScaffoldLoopConfig(
+                max_revisions=1,
+                episodes_per_batch=2,
+                step_budget=40,
+                seed=0,
+                stagnation_escalation=stagnation_escalation,
+                stagnation_tau=0.0278,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    off, on = run(False), run(True)
+
+    def _total(result: scaffold_loop.ScaffoldLoopResult) -> int:
+        return sum(result.cost["calls_by_tier"].get(t, 0) for t in ("cheap", "frontier", "frontier_stagnation"))
+
+    assert off.status == on.status == "completed"
+    assert _total(on) == _total(off) + 1
+
+
+def test_stagnation_fired_at_revisions_attributes_the_firing_to_its_revision_index() -> None:
+    """Diagnostic-only field added alongside the mechanism: lets a recheck attribute a specific
+    D(parent, child) to a specific firing rather than only a run-wide `frontier_stagnation`
+    total. `[]` by default (every existing/false-flag call site), `[1]` here because revision 0
+    is the initial generation (no parent to compare against -- the check requires `current is not
+    None`) and revision 1 is the first one with a parent, which is stagnant by fixture
+    construction."""
+
+    calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+
+    def fake_invoke(provider_model: str, prompt: str) -> str:
+        return json.dumps(calls.pop(0))
+
+    config = ScaffoldLoopConfig(
+        max_revisions=1,
+        episodes_per_batch=2,
+        step_budget=40,
+        seed=0,
+        stagnation_escalation=True,
+        stagnation_tau=0.0278,
+    )
+    with patch.object(scaffold_loop, "_invoke", side_effect=fake_invoke):
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.cost["stagnation_fired_at_revisions"] == [1]
+
+
+def test_stagnation_fired_at_revisions_empty_at_default() -> None:
+    config = ScaffoldLoopConfig(max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0)
+    calls = [_initial_reply_json(), _revision_reply_json()]
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))):
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.cost["stagnation_fired_at_revisions"] == []

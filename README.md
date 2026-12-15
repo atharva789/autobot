@@ -53,43 +53,53 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-14** · build order: still 7/8 · research day — proposed a new increment (stagnation-triggered tier escalation); not executed today
+**2026-12-15** · build order: still 7/8 · implement+execute day — 2026-12-14's queued increment (stagnation-triggered tier escalation): implemented, and the pre-registered recheck came back **refutes_if**
 
-Step 0 run *before* reading the build order this time (`git fetch origin routine/experiments`,
-`git log origin/routine/experiments --oneline --not origin/master`, `gh api repos/.../pulls` +
-`/pulls/6`): confirmed `routine/experiments` is the branch to work from and checked it out first —
-no duplicate-implementation detour, unlike most firings since 2026-08-05 (bootstrap still delivers
+Step 0 run before reading the build order (`git fetch origin routine/experiments`, `git log
+origin/routine/experiments --oneline --not origin/master`, `gh api repos/.../pulls/6`): confirmed
+`routine/experiments` (145 commits ahead of `master` at the start of this firing) and checked it
+out first — no duplicate-implementation detour. Bootstrap still delivers
 `daily-loop-research.v1.md` verbatim; `get_trigger` on `trig_012k5hZBEfTpeyTjTaJ2aGcb` shows
-`updated_at` unchanged since 2026-10-27, **131 days** since `v2` shipped 2026-08-05, still not
-repointed — unchanged fact, not re-flagged as new).
+`updated_at` unchanged since 2026-10-27, **132 days** since `v2` shipped 2026-08-05, still not
+repointed — unchanged fact, not re-flagged as new.
 
 Build order (`plan.md` §7) confirmed still 7/8; step 8 still externally blocked on
 `evals/policy_synthesis/holdout/` (not opened this firing, no listing or read of any kind). Checked
-`experiments/queue/` for an unexecuted item first: every manifest from `2026-08-08` through
-`2026-12-12` already carries `executed`/`outcome` fields, so today proposes rather than executes.
+`experiments/queue/` for an unexecuted item: 2026-12-14's manifest was the only one without an
+`executed`/`outcome` field, so today executes rather than proposes.
 
-**Proposed:** [2026-12-14's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-14-stagnation-triggered-tier-escalation.md)
-— targets "when model tiers escalate" (plan.md §5). `calls_by_tier` across every committed
-`.runs/loop_research/*/run.json` shows frontier-tier escalation (driven solely by the cheap
-model's own self-report, `scaffold_loop.py:389-393`) has fired in exactly **2** revisions ever
-(`2026-08-11T13-56-25Z_step7_9fc352`; `2026-12-11T14-33-18Z_increment-2026-12-10-recheck_747085`'s
-`control.matched_arm`). Running `structural_diff.py`'s own `structural_diff()` today against the
-one run with a real parent→child revision pair on record: **both** the self-report-escalated
-revision (`D=0.0225`) and the cheap-only one (`D=0.0`) produced a child scaffold diffing from its
-parent by less than `τ=0.0278` — the one historical case of escalation firing did not produce a
-structurally real change by the gates' own yardstick. Proposal: an opt-in
-`stagnation_escalation` flag that forces one frontier regeneration when a cheap-tier revision's
-`structural_diff` from its parent falls below `τ`, logged in a new, separately-tracked
-`calls_by_tier["frontier_stagnation"]` bucket. Scored 5/5 on every rubric dimension
-(`contracts/eval-contract.md`); queued as
-[`experiments/queue/2026-12-14.yaml`](experiments/queue/2026-12-14.yaml) for a future firing to
-implement and execute. No gate/τ/rubric/diff-formula code touched today — only read.
+**Implemented** [2026-12-14's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-14-stagnation-triggered-tier-escalation.md)
+exactly as specified: `ScaffoldLoopConfig.stagnation_escalation`/`stagnation_tau`
+(`packages/research/loop_research/scaffold_loop.py`) force one frontier-tier regeneration, logged
+in a new `calls_by_tier["frontier_stagnation"]` bucket distinct from the existing self-report
+`"frontier"` count, when a cheap-tier revision's candidate differs from its parent by less than τ
+under `structural_diff.py`'s own `structural_diff()`. `False`/`None` (the defaults) are
+byte-for-byte inert — proven by test, not just asserted. 8 new tests in
+`tests/test_loop_research_step7.py`; **128/128** passing across the whole `loop_research` suite.
 
-No `holdout-*` content read or listed. PR #6 checked live: draft, `mergeable_state: clean`, 144
-commits (145 once this firing's commit lands), 80 comments, 0 human reviews, **134 days open**. No
-push notification sent: the bootstrap-staleness/PR-backlog facts are unchanged in kind from every
-entry since 2026-08-05/2026-08-10, and re-notifying for unchanged facts would be the "routine
-re-paging" prior entries warned against. See `routines/registry.md` for the full reasoning.
+**Executed** the pre-registered recheck
+(`packages/research/loop_research/increment_2026_12_14_recheck.py`, real `claude-code/haiku`+
+`sonnet` calls via the local-substitute provider, `dev-a`, `max_revisions=3`, τ=0.0278 read from
+the committed calibration run, never a second hand-typed literal). Outcome: **refutes_if**.
+`frontier_stagnation` fired at every revision offered the chance (3 of 3), but the frontier-forced
+replacement's own `D(parent, child)` stayed below τ at all three (`0.0133`/`0.0`/`0.0`) — while a
+matched run with the flag off produced larger diffs at the same three revision indices without
+forcing anything (`0.035`/`0.0821`/`0.0429`), all three above τ. `G1` on the escalation arm's final
+scaffold still passed (`score=1.0`). Evidence:
+[`run.json`](.runs/loop_research/2026-12-15T14-37-37Z_increment-2026-12-14-recheck_ee66d1/run.json).
+One seed, one schema, three revisions — not a claim that frontier-tier escalation never helps; see
+the increment's §4a for the full reading. `stagnation_escalation` is not reverted (still `False` by
+default, inert unless a future run opts in), but is not recommended as a standing default without
+pairing it with a different revision-prompt change — this redirects the next structural proposal
+toward the revision prompt/constraint shape, not tier-selection logic.
+
+No `holdout-*` content read or listed. No gate/τ/rubric/diff-formula code touched or redesigned —
+`structural_diff()` and the committed τ were read, not edited. No Compose service added. PR #6
+checked live: draft, `mergeable_state: clean`, 81 comments, 0 human reviews, **135 days open**
+before this firing's commits land. No push notification sent: a clean implement+execute day with a
+decisive (if negative) result is not the kind of fact prior entries' "unchanged staleness" guard
+was about, but it is also not an anomaly, error, or blocker needing the human's attention before
+the next firing — see `routines/registry.md` for the full reasoning.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed

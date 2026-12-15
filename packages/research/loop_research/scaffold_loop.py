@@ -48,6 +48,7 @@ from packages.research.loop_research.entity_table import EntityTable, load_model
 from packages.research.loop_research.expr import ExpressionError
 from packages.research.loop_research.mujoco_compiler import CompilationError, compile_scaffold
 from packages.research.loop_research.rollout import Policy, run_batch, sample_constants
+from packages.research.loop_research.structural_diff import structural_diff
 from packages.research.loop_research.symbols import SymbolSyntaxError, parse_symbol
 
 
@@ -194,7 +195,24 @@ class ScaffoldLoopConfig:
     batch's `success_rate`. `None` (the default) preserves exact current behavior for every
     existing call site -- the check in `run_scaffold_loop` can never fire, so no already-committed
     gate result changes meaning. When set, the revision loop breaks as soon as a batch meets or
-    exceeds the threshold, before `max_revisions` is reached."""
+    exceeds the threshold, before `max_revisions` is reached.
+
+    `stagnation_escalation`/`stagnation_tau` are new (increment 2026-12-14): the self-report
+    escalation path (`_generate_revision`'s `restructure_required` check) has never been checked
+    against whether it actually produced a structurally different scaffold -- see the increment
+    for the grounding (both historical escalations landed below tau). `stagnation_escalation`
+    (default `False`, preserving exact current behavior for every existing call site -- the check
+    in `run_scaffold_loop` can never fire) opts a run into an independent check: when a cheap-tier
+    revision's candidate differs from its own parent by less than `stagnation_tau` under
+    `structural_diff.py`'s `structural_diff()` (the same function G2/G3 are graded with), one
+    frontier-tier regeneration is forced for that revision, replacing the stagnant candidate and
+    logged in a new, separately-tracked `calls_by_tier["frontier_stagnation"]` bucket -- distinct
+    from the existing self-report `"frontier"` count, so the two escalation paths stay
+    distinguishable in every future `run.json`. `stagnation_tau` is deliberately not defaulted to
+    a literal here: the increment is explicit that tau must come from `tau.py`'s derivation (or a
+    run log that already recorded a derived value), never a second hand-typed `0.0278` living
+    beside the one in eval-contract.md. `run_scaffold_loop` raises eagerly, before any model call,
+    if `stagnation_escalation=True` and `stagnation_tau` is left `None`."""
 
     max_revisions: int = 8
     episodes_per_batch: int = 64
@@ -206,6 +224,8 @@ class ScaffoldLoopConfig:
     prompt_version: str = "v1"
     max_compile_retries: int = 1
     success_stop_threshold: float | None = None
+    stagnation_escalation: bool = False
+    stagnation_tau: float | None = None
 
 
 @dataclass(frozen=True)
@@ -375,15 +395,28 @@ def _invoke(provider_model: str, prompt: str) -> str:
 
 
 def _generate_revision(
-    prompt: str, config: ScaffoldLoopConfig, *, allow_escalation: bool
-) -> tuple[dict, ModelTier, list[ModelTier]]:
+    prompt: str, config: ScaffoldLoopConfig, *, allow_escalation: bool, force_frontier: bool = False
+) -> tuple[dict, ModelTier, list[str]]:
     """One revision step (C6): a cheap-tier call, escalated to the frontier tier only if that
     call's own reply asks for it. Returns (parsed_json, tier_that_produced_the_accepted_edit,
-    calls_made)."""
+    calls_made).
+
+    `force_frontier` (increment 2026-12-14) skips the cheap call and the self-report check
+    entirely, calling `config.frontier_model` directly -- used only by the stagnation-escalation
+    retry in `run_scaffold_loop`, never by the happy path. Its call is logged as
+    `"frontier_stagnation"`, not `"frontier"`, so the two escalation paths (self-report vs.
+    structural-diff-triggered) stay distinguishable in `calls_by_tier`; the returned `tier` is
+    still the real `ModelTier` ("frontier") since that is what actually produced the reply and is
+    what `TrainingScaffold.provenance.model_tier` must record."""
+
+    if force_frontier:
+        content = _invoke(config.frontier_model, prompt)
+        parsed = _parse_scaffold_json(content)
+        return parsed, "frontier", ["frontier_stagnation"]
 
     content = _invoke(config.cheap_model, prompt)
     parsed = _parse_scaffold_json(content)
-    calls: list[ModelTier] = ["cheap"]
+    calls: list[str] = ["cheap"]
     tier: ModelTier = "cheap"
 
     if allow_escalation and bool(parsed.get("restructure_required", False)):
@@ -451,6 +484,7 @@ def _produce_compiling_candidate(
     entities,
     *,
     allow_escalation: bool,
+    force_frontier: bool = False,
     schema_path: Path,
     schema_digest: str,
     task_text: str,
@@ -476,7 +510,9 @@ def _produce_compiling_candidate(
     Raises the last `_SCAFFOLD_COMPILE_ERRORS`/construction exception if every attempt fails.
     """
 
-    parsed, tier, calls = _generate_revision(prompt, config, allow_escalation=allow_escalation)
+    parsed, tier, calls = _generate_revision(
+        prompt, config, allow_escalation=allow_escalation, force_frontier=force_frontier
+    )
     attempt = 0
     while True:
         candidate = _build_candidate(
@@ -539,6 +575,15 @@ def run_scaffold_loop(
     """contracts/loop-contract.md `ScaffoldLoopRunner.__call__`. See the module docstring for
     where each hard constraint (C1-C6) is enforced."""
 
+    if config.stagnation_escalation and config.stagnation_tau is None:
+        raise ValueError(
+            "stagnation_tau must be set when stagnation_escalation=True (increment 2026-12-14) -- "
+            "tau must come from tau.py's derivation or a run log that already recorded a derived "
+            "value, never a second hand-typed literal beside eval-contract.md's. Failing fast, "
+            "before any model call, rather than silently defaulting to a number that would "
+            "disable the check while the flag reads as enabled."
+        )
+
     schema_path = Path(schema_path)
     schema_digest = "sha256:" + hashlib.sha256(schema_path.read_bytes()).hexdigest()
     model, entities = load_model_and_entities(schema_path)
@@ -552,6 +597,12 @@ def run_scaffold_loop(
     batches: list[RolloutBatch] = []
     cost_usd_total = 0.0
     calls_by_tier = {"cheap": 0, "frontier": 0}
+    # Diagnostic only (increment 2026-12-14): which revision indices actually forced a
+    # stagnation-triggered regeneration. `calls_by_tier["frontier_stagnation"]` already says
+    # *how many* times it fired; this says *which* revisions, so a recheck can attribute a
+    # specific D(parent, child) to a specific firing rather than only a run-wide total. Additive
+    # only -- no existing field's meaning changes, and it is always `[]` when the flag is off.
+    stagnation_fired_at_revisions: list[int] = []
 
     parent_id: str | None = None
     motivating_batch_id: str | None = None
@@ -567,6 +618,7 @@ def run_scaffold_loop(
                 "usd_ceiling": config.usd_ceiling,
                 "ceiling_hit": status == "aborted_cost",
                 "calls_by_tier": dict(calls_by_tier),
+                "stagnation_fired_at_revisions": list(stagnation_fired_at_revisions),
                 **extra,
             },
         )
@@ -610,6 +662,37 @@ def run_scaffold_loop(
                 parent_id=parent_id,
                 motivating_batch_id=motivating_batch_id,
             )
+
+            # Increment 2026-12-14: an independent, structural check on top of the self-report
+            # escalation above. `tier == "cheap"` excludes a revision that already escalated via
+            # self-report this same revision -- never a second, redundant frontier call on top of
+            # that one. The regenerated candidate REPLACES the stagnant one, not supplements it
+            # (module docstring / ScaffoldLoopConfig docstring): at most one extra call for this
+            # revision, the same shape the self-report path already has.
+            if (
+                config.stagnation_escalation
+                and current is not None
+                and tier == "cheap"
+                and structural_diff(current, candidate) < config.stagnation_tau
+            ):
+                candidate, compiled_factory, tier, retry_calls, retry_repairs = (
+                    _produce_compiling_candidate(
+                        prompt,
+                        config,
+                        model,
+                        entities,
+                        allow_escalation=True,
+                        force_frontier=True,
+                        schema_path=schema_path,
+                        schema_digest=schema_digest,
+                        task_text=task_text,
+                        parent_id=parent_id,
+                        motivating_batch_id=motivating_batch_id,
+                    )
+                )
+                calls = calls + retry_calls
+                repairs = repairs + retry_repairs
+                stagnation_fired_at_revisions.append(revision)
         except (LoopCallError, ValueError, json.JSONDecodeError, KeyError, TypeError) as exc:
             if isinstance(exc, _SCAFFOLD_COMPILE_ERRORS):
                 kind = f"failed to compile (after {config.max_compile_retries} repair attempt(s))"
@@ -620,7 +703,10 @@ def run_scaffold_loop(
             return _aborted("aborted_error", error=f"revision {revision} {kind}: {exc}")
 
         for call_tier in calls:
-            calls_by_tier[call_tier] += 1
+            # `.get(..., 0)` rather than a bare `calls_by_tier[call_tier] +=` (pre-2026-12-14: only
+            # ever "cheap"/"frontier", both pre-seeded): a call label the dict doesn't already
+            # have a key for -- "frontier_stagnation" being the first -- must not KeyError.
+            calls_by_tier[call_tier] = calls_by_tier.get(call_tier, 0) + 1
         # Local substitute providers (routines/registry.md) report no per-call cost; a real
         # provider's per-call spend would accumulate into cost_usd_total here instead of the
         # literal 0.0 every local call reports today.
@@ -662,6 +748,7 @@ def run_scaffold_loop(
             "usd_ceiling": config.usd_ceiling,
             "ceiling_hit": False,
             "calls_by_tier": dict(calls_by_tier),
+            "stagnation_fired_at_revisions": list(stagnation_fired_at_revisions),
         },
     )
 

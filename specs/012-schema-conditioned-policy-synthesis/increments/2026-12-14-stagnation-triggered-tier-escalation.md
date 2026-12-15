@@ -1,8 +1,16 @@
 # Increment 2026-12-14 — stagnation-triggered tier escalation
 
-**Status:** proposed, not implemented (research day; propose/execute split, same convention
-2026-11-09/2026-12-02/2026-12-04/2026-12-06/2026-12-08/2026-12-10/2026-12-12 used — a future
-firing executes this).
+**Status:** executed 2026-12-15 — **refutes_if**. `ScaffoldLoopConfig.stagnation_escalation` /
+`stagnation_tau` implemented exactly as §2 describes (`packages/research/loop_research/scaffold_loop.py`,
+38 passing tests including 8 new ones in `tests/test_loop_research_step7.py`). The pre-registered
+recheck (`packages/research/loop_research/increment_2026_12_14_recheck.py`, real
+`claude-code/haiku`+`sonnet` calls, `dev-a`, `max_revisions=3`) found the mechanism fires every
+time it is given the chance (`frontier_stagnation` fired at all 3 of 3 revisions) but the
+frontier-forced replacement's own `D(parent, child)` stayed *below* τ=0.0278 at every firing
+(`[0.0133, 0.0, 0.0]`) — while a matched run with the flag off produced *larger* diffs at the same
+revision indices without forcing anything (`[0.035, 0.0821, 0.0429]`). Evidence:
+[`.runs/loop_research/2026-12-15T14-37-37Z_increment-2026-12-14-recheck_ee66d1/run.json`](../../../.runs/loop_research/2026-12-15T14-37-37Z_increment-2026-12-14-recheck_ee66d1/run.json).
+See §4 (updated) for the full reading.
 **Targets:** loop structure — "when model tiers escalate" (routine prompt §5 / v2
 §"Decide what today is").
 
@@ -132,6 +140,47 @@ revision prompt/constraint shape itself, not which model tier answers it, and es
 alone will not fix stagnant revisions. That would be informative in the same way 2026-12-10's
 `refutes_if` was: it would redirect future structural proposals toward the prompt's feedback loop
 rather than the tier-selection logic.
+
+### 4a. Executed outcome — 2026-12-15, **refutes_if**
+
+Run:
+[`.runs/loop_research/2026-12-15T14-37-37Z_increment-2026-12-14-recheck_ee66d1/run.json`](../../../.runs/loop_research/2026-12-15T14-37-37Z_increment-2026-12-14-recheck_ee66d1/run.json)
+(`packages/research/loop_research/increment_2026_12_14_recheck.py`, real `claude-code/haiku` +
+`claude-code/sonnet` calls via the local-substitute provider, `dev-a`, `max_revisions=3`,
+`episodes_per_batch=4`, `step_budget=60`, `seed=19`, τ=0.0278 read from the committed calibration
+run `.runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json`, never a second hand-typed
+literal).
+
+| | revision 1 | revision 2 | revision 3 |
+| --- | --- | --- | --- |
+| escalation arm `D(parent, child)` (frontier-forced) | 0.0133 | 0.0 | 0.0 |
+| matched arm `D(parent, child)` (cheap only, flag off) | 0.035 | 0.0821 | 0.0429 |
+| τ | 0.0278 | 0.0278 | 0.0278 |
+
+`frontier_stagnation` fired at **every** revision in the escalation arm
+(`stagnation_fired_at_revisions=[1, 2, 3]`) — every cheap-tier candidate it produced was stagnant
+by this measure. But forcing the frontier tier did not fix that: all three frontier-produced
+replacements stayed below τ, two of them (`0.0`) structurally *identical* to their parent. The
+matched arm, which never forced anything, produced larger diffs at every one of the same three
+revision indices, all three above τ.
+
+This is a clean, decisive instance of the pre-registered `refutes_if` branch — stronger than the
+minimum bar, since the escalating arm did not just fail to beat τ, it underperformed the
+non-escalating arm at the identical revision indices. `G1` on the escalation arm's final scaffold
+still passed (`score=1.0`), so the frontier-produced scaffolds are not broken, just not more
+structurally different from their parents than the cheap tier's own output already was.
+
+**Reading, per §1/§6's own honest-caveat framing:** this is one seed, one schema, one task, three
+revisions — not a claim that frontier-tier escalation never helps, and not a claim the opposite
+direction ("cheap-only is better") generalizes. It is a second data point, independent of the
+first (the one historical self-report escalation in §1), landing on the same side: in every
+instance measured so far in this chain, forcing or allowing frontier-tier regeneration has not
+produced a structurally larger revision than the cheap tier's own unforced output. Per §4's
+pre-registration, that redirects the next structural proposal toward the revision
+prompt/constraint shape (what evidence the model sees, how the prompt asks it to use it) rather
+than toward tier-selection logic — `stagnation_escalation` itself is not reverted (it is `False`
+by default, inert unless a future run opts in and sets `stagnation_tau`) but is not recommended
+as a standing default without a different revision prompt to pair it with.
 
 ## 5. Honest caveat
 
