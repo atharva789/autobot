@@ -1,0 +1,64 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2026-12-16-ground-truth-entity-coverage-feedback.md
+# for whichever runner picks this up first: the compute plane (once OPENAI_API_KEY exists,
+# routines/budget-log.md) or a future local-substitute firing (routines/registry.md "Local
+# substitute mode"). Nothing in this repo currently auto-executes a queued manifest's described
+# change — this is a recorded intent for a human or a future firing to act on, not a self-running
+# job today.
+purpose: research-proposal
+created: 2026-12-16
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-16-ground-truth-entity-coverage-feedback.md
+targets_gate: none directly — targets the revision loop's feedback shape (plan.md §5 / routine
+  prompt "what feedback it sees"), following up on 2026-12-15's own closing note to redirect the
+  next proposal toward the revision prompt/constraint shape rather than tier-selection logic.
+tau_source: n/a — this change does not touch structural_diff.py, tau, or any gate threshold.
+motivating_run: .runs/loop_research/2026-12-02T14-17-59Z_step7_b77f5f/
+motivating_observation: >
+  _INITIAL_PROMPT's "self_check" field asks the model to name any uncovered actuated
+  joint/site/sensor once, at revision 0; _REVISION_PROMPT's own "self_check" field asks a
+  different question (symbol resolution, not coverage) and is never re-asked about coverage on
+  later revisions. Neither self-report is ever read back: TrainingScaffold (scaffold.py) has no
+  self_check field, and _build_candidate (scaffold_loop.py) never consumes parsed["self_check"].
+  Computing the real uncovered-entity set today with entity_table.py/symbols.py against the two
+  committed dev-schema scaffolds from the most recent full step-7 run shows dev-a's scaffold
+  (G1 passed, score=1.0, 26/26 resolved) leaves all 3 schema sensors unreferenced
+  (s_payload_pos, s_target_pos, s_touch_left) and 3 of 7 joints; dev-b's leaves 2 of 3 sensors
+  unreferenced. G1 does not catch this because it only checks that referenced symbols resolve,
+  never what was left out.
+change:
+  file: packages/research/loop_research/scaffold_loop.py
+  status: proposed, not implemented
+  description: >
+    New pure function _uncovered_entities(candidate, entities) computing, mechanically (reusing
+    entity_table.py/symbols.py, no new heuristic), which joint/site/actuator/sensor names in the
+    schema are referenced by no reward term or termination. New opt-in ScaffoldLoopConfig field
+    `show_uncovered_entities: bool = False`. When True, _REVISION_PROMPT gains one more evidence
+    line showing this computed set (ground truth, not a self-report) alongside the existing
+    termination_histogram/contact_events/joint_saturation evidence. False (default) leaves the
+    prompt string byte-for-byte unchanged; adds zero model calls either way (fattens the existing
+    single revision call, per C6, rather than adding a new one). No gate/tau/diff-formula/contract
+    file touched.
+method: >
+  Run two matched arms, same seed, same schema (dev-a or dev-b), max_revisions=1 (already
+  exercises _REVISION_PROMPT once — no need to raise it, unlike 2026-12-10's mechanism):
+  show_uncovered_entities=False vs. True. Compare each arm's revision-1 scaffold's own uncovered
+  count (via the same _uncovered_entities function, read-only) against revision-0's, and re-run
+  G1 on both arms' final scaffolds.
+confirms_if: >
+  The True arm's revision-1 uncovered count drops strictly below revision-0's by more than the
+  False arm's does at the same revision index, and G1 does not regress on the True arm's revised
+  scaffold.
+refutes_if: >
+  The uncovered count does not shrink with the new evidence present, or shrinks by the same
+  amount in both arms (ordinary revision already closes the gap without this field), or G1
+  regresses in the True arm. A valid, publishable negative result either way.
+cost_estimate_usd: 0.0
+status: queued
+note: >
+  Proposed 2026-12-16 (research day; nothing was left unexecuted in experiments/queue/ — every
+  prior manifest already carries an executed/outcome field per 2026-12-15's own check). Same
+  propose/execute split every prior increment in this chain has used
+  (2026-11-09, 2026-12-02, 2026-12-04, 2026-12-06, 2026-12-08, 2026-12-10, 2026-12-12, 2026-12-14).

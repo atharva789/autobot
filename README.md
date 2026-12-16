@@ -53,53 +53,62 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-15** · build order: still 7/8 · implement+execute day — 2026-12-14's queued increment (stagnation-triggered tier escalation): implemented, and the pre-registered recheck came back **refutes_if**
+**2026-12-16** · build order: still 7/8 · research day — proposed one new increment (ground-truth entity-coverage feedback); not executed today
 
-Step 0 run before reading the build order (`git fetch origin routine/experiments`, `git log
-origin/routine/experiments --oneline --not origin/master`, `gh api repos/.../pulls/6`): confirmed
-`routine/experiments` (145 commits ahead of `master` at the start of this firing) and checked it
-out first — no duplicate-implementation detour. Bootstrap still delivers
-`daily-loop-research.v1.md` verbatim; `get_trigger` on `trig_012k5hZBEfTpeyTjTaJ2aGcb` shows
-`updated_at` unchanged since 2026-10-27, **132 days** since `v2` shipped 2026-08-05, still not
-repointed — unchanged fact, not re-flagged as new.
+Step 0 run before reading the build order (`git fetch origin`, `git log origin/routine/experiments
+--oneline --not origin/master`, `gh api repos/.../pulls/6`): confirmed `routine/experiments` 146
+commits ahead of `master` at the start of this firing and checked it out first — no
+duplicate-implementation detour. Bootstrap still delivers `daily-loop-research.v1.md` verbatim;
+`get_trigger` on `trig_012k5hZBEfTpeyTjTaJ2aGcb` shows `updated_at` unchanged since 2026-10-27,
+**133 days** since `v2` shipped 2026-08-05, still not repointed — unchanged fact, not re-flagged
+as new.
 
 Build order (`plan.md` §7) confirmed still 7/8; step 8 still externally blocked on
 `evals/policy_synthesis/holdout/` (not opened this firing, no listing or read of any kind). Checked
-`experiments/queue/` for an unexecuted item: 2026-12-14's manifest was the only one without an
-`executed`/`outcome` field, so today executes rather than proposes.
+every file under `experiments/queue/` for an `executed`/`outcome` field: all eight already carry
+one (2026-12-14's was closed out by yesterday's firing), so no unexecuted item was waiting and
+today proposes rather than executes.
 
-**Implemented** [2026-12-14's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-14-stagnation-triggered-tier-escalation.md)
-exactly as specified: `ScaffoldLoopConfig.stagnation_escalation`/`stagnation_tau`
-(`packages/research/loop_research/scaffold_loop.py`) force one frontier-tier regeneration, logged
-in a new `calls_by_tier["frontier_stagnation"]` bucket distinct from the existing self-report
-`"frontier"` count, when a cheap-tier revision's candidate differs from its parent by less than τ
-under `structural_diff.py`'s own `structural_diff()`. `False`/`None` (the defaults) are
-byte-for-byte inert — proven by test, not just asserted. 8 new tests in
-`tests/test_loop_research_step7.py`; **128/128** passing across the whole `loop_research` suite.
+Read the most recent full multi-arm run
+([`gates.json`](.runs/loop_research/2026-12-02T14-17-59Z_step7_b77f5f/gates.json)) for the
+narrowest-margin gate: every G1–G3 result passes with a wide margin (`G2 link_scaled` the tightest
+at `D=0.6677` vs. `τ=0.0278`), and that specific class was already investigated at length by the
+2026-12-02→2026-12-13 naming-vocabulary thread (settled: real collisions, but `D` stays inside the
+documented noise floor). Rather than reopening a closed thread, followed up on 2026-12-15's own
+closing note — "this redirects the next structural proposal toward the revision prompt/constraint
+shape, not tier-selection logic" — and looked at **what feedback the revision loop sees**.
 
-**Executed** the pre-registered recheck
-(`packages/research/loop_research/increment_2026_12_14_recheck.py`, real `claude-code/haiku`+
-`sonnet` calls via the local-substitute provider, `dev-a`, `max_revisions=3`, τ=0.0278 read from
-the committed calibration run, never a second hand-typed literal). Outcome: **refutes_if**.
-`frontier_stagnation` fired at every revision offered the chance (3 of 3), but the frontier-forced
-replacement's own `D(parent, child)` stayed below τ at all three (`0.0133`/`0.0`/`0.0`) — while a
-matched run with the flag off produced larger diffs at the same three revision indices without
-forcing anything (`0.035`/`0.0821`/`0.0429`), all three above τ. `G1` on the escalation arm's final
-scaffold still passed (`score=1.0`). Evidence:
-[`run.json`](.runs/loop_research/2026-12-15T14-37-37Z_increment-2026-12-14-recheck_ee66d1/run.json).
-One seed, one schema, three revisions — not a claim that frontier-tier escalation never helps; see
-the increment's §4a for the full reading. `stagnation_escalation` is not reverted (still `False` by
-default, inert unless a future run opts in), but is not recommended as a standing default without
-pairing it with a different revision-prompt change — this redirects the next structural proposal
-toward the revision prompt/constraint shape, not tier-selection logic.
+**Finding:** `_INITIAL_PROMPT` asks the model to self-report any uncovered actuated joint/site/
+sensor once, at revision 0; `_REVISION_PROMPT`'s own `self_check` field asks a different question
+(symbol resolution) and never re-asks about coverage. Neither self-report is ever read back by the
+loop — `TrainingScaffold` has no `self_check` field (confirmed by reading `scaffold.py`) and
+`_build_candidate` never consumes it. Computing the real uncovered-entity set today with
+`entity_table.py`/`symbols.py` (read-only, no model call) against the two committed dev-schema
+scaffolds in the run above: `dev-a`'s scaffold (G1 passed, `score=1.0`, `26/26` resolved) leaves
+**all 3 schema sensors** unreferenced (`s_payload_pos`, `s_target_pos`, `s_touch_left`) and 3 of 7
+joints; `dev-b`'s leaves 2 of 3 sensors unreferenced. G1 never catches this — it only checks that
+referenced symbols resolve, not what was left out.
 
-No `holdout-*` content read or listed. No gate/τ/rubric/diff-formula code touched or redesigned —
-`structural_diff()` and the committed τ were read, not edited. No Compose service added. PR #6
-checked live: draft, `mergeable_state: clean`, 81 comments, 0 human reviews, **135 days open**
-before this firing's commits land. No push notification sent: a clean implement+execute day with a
-decisive (if negative) result is not the kind of fact prior entries' "unchanged staleness" guard
-was about, but it is also not an anomaly, error, or blocker needing the human's attention before
-the next firing — see `routines/registry.md` for the full reasoning.
+**Proposed** [`2026-12-16-ground-truth-entity-coverage-feedback`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-16-ground-truth-entity-coverage-feedback.md):
+a pure, mechanically-computed `_uncovered_entities()` function (reusing existing entity-table/
+symbol-parsing code, no new heuristic) shown to the model every revision as ground truth, behind a
+new opt-in `ScaffoldLoopConfig.show_uncovered_entities: bool = False` — `False` (default) leaves
+the revision prompt byte-for-byte unchanged, and the change adds zero model calls either way (it
+fattens the existing single revision call, per C6, rather than adding a new one). No gate/τ/
+diff-formula/contract file touched. Scored against `contracts/eval-contract.md`'s rubric: all five
+dimensions at 5 (concrete, freshly-computed grounding; one isolated, zero-cost, zero-regression
+change; replaces an unverified self-report with ground truth the model cannot misreport). Queued,
+not discarded, as
+[`experiments/queue/2026-12-16.yaml`](experiments/queue/2026-12-16.yaml), for a future firing to
+implement and execute — same propose/execute split every prior increment in this chain has used.
+
+No `holdout-*` path read or listed. No gate/τ/rubric/diff-formula code touched — read-only this
+firing. `.runs/` history untouched (no new run; this firing made no model calls). No Compose
+service added. PR #6 checked live: draft, `mergeable_state: clean`, 82 comments, 0 human reviews,
+**136 days open**. No push notification sent: a clean propose-day with no anomaly, error, or
+blocker is not the kind of fact the notification guidance reserves attention for; the unchanged
+bootstrap-staleness/PR-backlog facts are restated here only because the journal's own convention is
+to restate them every row, not because they are new.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
