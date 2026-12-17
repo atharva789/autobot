@@ -56,9 +56,30 @@ refutes_if: >
   amount in both arms (ordinary revision already closes the gap without this field), or G1
   regresses in the True arm. A valid, publishable negative result either way.
 cost_estimate_usd: 0.0
-status: queued
+status: executed
+executed: 2026-12-17
+result_run: .runs/loop_research/2026-12-17T14-29-29Z_increment-2026-12-16-recheck_f31ce5/run.json
+outcome: confirms_if
+outcome_note: >
+  Two matched live arms against dev-a, same shared config (max_revisions=1, episodes_per_batch=4,
+  step_budget=60, seed=7 -- step7_run.py's own _CONFIG_G3), differing only in
+  show_uncovered_entities. True arm: revision-0 scaffold left 1 entity uncovered (sensor
+  s_target_pos); revision-1 (the one revision step that saw the new ground-truth line) closed it
+  to 0. Matched False arm: revision-0 left 7 entities uncovered (4 joints, 1 actuator, 2 sensors);
+  revision-1 left exactly the same 7 -- zero change from an otherwise-identical revision step with
+  the line absent. G1 on the True arm's final scaffold: passed, score=1.0, 26/26 resolved. Meets
+  the pre-registered confirms_if bar: the True arm's count shrank strictly (1 -> 0) and the False
+  arm's did not shrink at all (7 -> 7), so the effect is attributable to the new evidence, not to
+  revision happening at all. Honest caveat: the two arms' revision-0 scaffolds started from
+  different uncovered counts (1 vs. 7) because each arm's initial call is an independent live
+  model call (show_uncovered_entities only touches _REVISION_PROMPT, never _INITIAL_PROMPT) --
+  ordinary provider stochasticity, not a confound the pre-registered criterion depends on, since it
+  compares each arm's own revision-0-to-revision-1 delta, not the two arms' absolute starting
+  counts against each other. One firing, one seed, one schema -- not a claim this generalizes to
+  dev-b or to a run where the True arm starts with a larger gap than 1. See
+  specs/012-schema-conditioned-policy-synthesis/increments/
+  2026-12-16-ground-truth-entity-coverage-feedback.md §7 for full detail.
 note: >
-  Proposed 2026-12-16 (research day; nothing was left unexecuted in experiments/queue/ — every
-  prior manifest already carries an executed/outcome field per 2026-12-15's own check). Same
-  propose/execute split every prior increment in this chain has used
-  (2026-11-09, 2026-12-02, 2026-12-04, 2026-12-06, 2026-12-08, 2026-12-10, 2026-12-12, 2026-12-14).
+  Proposed 2026-12-16, executed 2026-12-17, same propose/execute split every prior increment in
+  this chain has used (2026-11-09, 2026-12-02, 2026-12-04, 2026-12-06, 2026-12-08, 2026-12-10,
+  2026-12-12, 2026-12-14).

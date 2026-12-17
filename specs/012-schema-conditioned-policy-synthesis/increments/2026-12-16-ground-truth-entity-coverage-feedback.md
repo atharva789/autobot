@@ -1,8 +1,7 @@
 # Increment 2026-12-16 — ground-truth entity-coverage feedback
 
-**Status:** proposed, not implemented (research day; propose/execute split, same convention
-2026-11-09/2026-12-02/2026-12-04/2026-12-06/2026-12-08/2026-12-10/2026-12-12/2026-12-14 used — a
-future firing executes this).
+**Status:** implemented and executed 2026-12-17 — outcome `confirms_if` (§7). Same propose/execute
+split 2026-11-09/2026-12-02/2026-12-04/2026-12-06/2026-12-08/2026-12-10/2026-12-12/2026-12-14 used.
 **Targets:** loop structure — "what feedback it sees" (routine prompt §5 / v2 §"Decide what
 today is"). Follows up directly on 2026-12-15's own closing note: "this redirects the next
 structural proposal toward the revision prompt/constraint shape, not tier-selection logic."
@@ -176,3 +175,48 @@ named imprecision, not silently. A future increment could narrow this by cross-r
 | Cheat resistance | 5 | Replaces an unverified self-report with a mechanically computed ground truth the model cannot misreport — strictly harder to fake coverage than before, where a false "every entity is referenced" claim had zero consequence. |
 
 All ≥ 3 — queued, not discarded.
+
+## 7. Execution (2026-12-17) — outcome `confirms_if`
+
+Implemented exactly as scoped in §2: `_uncovered_entities` added to `scaffold_loop.py` (pure
+function, reuses `entity_table.py`/`symbols.py`, no new heuristic), `ScaffoldLoopConfig.
+show_uncovered_entities: bool = False` added, `_REVISION_PROMPT` gained one conditional evidence
+line. Verified byte-for-byte: with the flag at its default, the formatted revision prompt is
+identical, character for character, to the pre-increment template (computed by formatting both
+template strings with the same kwargs and diffing the output — not eyeballed). 5 new tests in
+`tests/test_loop_research_step7.py` (pure-function coverage math, prompt-identity at the default,
+the new line appearing only in the revision prompt and only when the flag is on, zero added model
+calls either way); full suite 133/133 passing (up from 128 before this change).
+
+Executed per §4's pre-registered method via
+[`increment_2026_12_16_recheck.py`](../../../packages/research/loop_research/increment_2026_12_16_recheck.py):
+two matched live arms against `dev-a`, `step7_run.py`'s own `_CONFIG_G3` shared config
+(`max_revisions=1, episodes_per_batch=4, step_budget=60, seed=7`), differing only in
+`show_uncovered_entities`. Committed result:
+[`.runs/loop_research/2026-12-17T14-29-29Z_increment-2026-12-16-recheck_f31ce5/run.json`](../../../.runs/loop_research/2026-12-17T14-29-29Z_increment-2026-12-16-recheck_f31ce5/run.json).
+
+| Arm | Revision-0 uncovered | Revision-1 uncovered | Delta |
+| --- | --- | --- | --- |
+| `show_uncovered_entities=True` | 1 (`sensor.s_target_pos`) | 0 | −1 |
+| `show_uncovered_entities=False` (matched) | 7 (4 joints, 1 actuator, 2 sensors) | 7 (identical set) | 0 |
+
+G1 on the `True` arm's final scaffold: passed, `score=1.0`, `26/26` resolved
+(`gates.json` in the run directory).
+
+**Outcome: `confirms_if`.** The `True` arm's uncovered count shrank strictly (the pre-registered
+bar); the matched `False` arm's did not shrink at all under an otherwise-identical revision step —
+so the effect is attributable to the new evidence line, not to revision happening at all, which is
+exactly what `confirms_if` requires to rule out.
+
+**Honest caveat, read before over-interpreting this:** the two arms' revision-0 scaffolds started
+from different uncovered counts (1 vs. 7). `show_uncovered_entities` only touches
+`_REVISION_PROMPT`, never `_INITIAL_PROMPT`, so this difference is ordinary live-provider
+stochasticity across two independent initial calls, not a bug in the harness and not something the
+pre-registered criterion depends on — it compares each arm's own revision-0-to-revision-1 delta,
+never the two arms' absolute starting counts against each other. Still: **one firing, one seed, one
+schema.** This is not a claim that the mechanism reliably closes gaps of any size, that it
+generalizes to `dev-b`, or that a `True`-arm run starting from a 7-entity gap (like this run's
+`False` arm) would close it in one revision. A future recheck matching the starting uncovered count
+between arms (e.g. by fixing the initial scaffold rather than generating it live) would be a
+stronger version of this test; out of scope for today's execution, which followed the
+pre-registered method as written.

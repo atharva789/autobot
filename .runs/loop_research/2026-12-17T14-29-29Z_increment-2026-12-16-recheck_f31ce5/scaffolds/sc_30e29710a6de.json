@@ -1,0 +1,191 @@
+{
+  "scaffold_id": "sc_30e29710a6de",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__shelf_target",
+      "weight": 1.0,
+      "expression": "clamp(1 - abs(site.shelf_target.pos.z - site.payload_center.pos.z), 0, 1)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Dense shaping on the payload's own center site height relative to the shelf_target site; it reaches 1 only when the payload center sits at shelf height and decays linearly over one meter."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 0.3,
+      "expression": "-(abs(site.grip_center.pos.x - site.payload_center.pos.x) + abs(site.grip_center.pos.y - site.payload_center.pos.y) + abs(site.grip_center.pos.z - site.payload_center.pos.z))",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.x",
+        "site.payload_center.pos.y",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Penalizes L1 offset between the grip_center site and the payload_center site so the hand closes on the payload's middle rather than an edge; L1 avoids the square root that the expression grammar forbids."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.5,
+      "expression": "clamp(sensor.s_touch_left, 0, 1)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Rewards sustained left-finger contact with the payload, since the lift is only physically valid when the payload is held; the sensor is clamped to a [0,1] contact signal."
+    },
+    {
+      "name": "bonus__shelf_target",
+      "weight": 2.0,
+      "expression": "clamp(1 - abs(site.shelf_target.pos.z - site.payload_center.pos.z) / 0.03, 0, 1)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Sharp terminal bonus that saturates when the payload center is within about 3 cm of shelf height, giving a clear incentive to finish the lift instead of hovering near it."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": 0.002,
+      "expression": "-(abs(actuator.m_elbow.force) + abs(actuator.m_shoulder.force) + abs(actuator.m_wrist.force) + abs(actuator.m_base_yaw.force) + abs(actuator.m_finger_left.force) + abs(actuator.m_finger_right.force))",
+      "symbols": [
+        "actuator.m_elbow.force",
+        "actuator.m_shoulder.force",
+        "actuator.m_wrist.force",
+        "actuator.m_base_yaw.force",
+        "actuator.m_finger_left.force",
+        "actuator.m_finger_right.force"
+      ],
+      "rationale": "Small penalty on total actuator effort across the arm and both fingers to discourage saturating the position actuators during the lift."
+    },
+    {
+      "name": "smoothness__j_elbow",
+      "weight": 0.005,
+      "expression": "-(abs(joint.j_elbow.qvel) + abs(joint.j_shoulder.qvel) + abs(joint.j_wrist.qvel) + abs(joint.j_base_yaw.qvel))",
+      "symbols": [
+        "joint.j_elbow.qvel",
+        "joint.j_shoulder.qvel",
+        "joint.j_wrist.qvel",
+        "joint.j_base_yaw.qvel"
+      ],
+      "rationale": "Penalizes joint velocity on the four arm DOFs so the lift is smooth and does not jerk the payload loose."
+    },
+    {
+      "name": "stability__j_payload_free",
+      "weight": 0.05,
+      "expression": "-abs(joint.j_payload_free.qvel)",
+      "symbols": [
+        "joint.j_payload_free.qvel"
+      ],
+      "rationale": "Penalizes the payload's free-joint velocity, which discourages swinging or sliding in the grasp during the lift."
+    },
+    {
+      "name": "safety__j_finger_left",
+      "weight": 0.1,
+      "expression": "-abs(joint.j_finger_left.qpos - joint.j_finger_right.qpos)",
+      "symbols": [
+        "joint.j_finger_left.qpos",
+        "joint.j_finger_right.qpos"
+      ],
+      "rationale": "Keeps the two finger joints symmetric so the grasp does not apply one-sided torque that would rotate the payload out of the hand."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "min(0.03 - abs(site.shelf_target.pos.z - site.payload_center.pos.z), 0.05 - abs(joint.j_payload_free.qvel)) > 0",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z",
+        "joint.j_payload_free.qvel"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "dropped_s_payload_pos",
+      "predicate": "sensor.s_payload_pos < 0.05",
+      "symbols": [
+        "sensor.s_payload_pos"
+      ],
+      "cause_label": "payload_dropped"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        0.4
+      ],
+      "advance_when": "success_shelf_target rate above 0.8 over 200 consecutive episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        0.9
+      ],
+      "advance_when": "success_shelf_target rate above 0.8 over 200 consecutive episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.5
+      ],
+      "advance_when": "success_shelf_target rate above 0.8 over 200 consecutive episodes"
+    },
+    {
+      "stage": 3,
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "advance_when": "success_shelf_target rate above 0.8 over 200 consecutive episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.5
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "grip_friction",
+      "range": [
+        0.6,
+        1.2
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 7,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": null,
+  "motivating_batch_id": null
+}

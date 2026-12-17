@@ -16,6 +16,7 @@ import pytest
 
 from packages.research.loop_research import scaffold_loop
 from packages.research.loop_research.baselines import DEV_A_SCHEMA
+from packages.research.loop_research.entity_table import load_model_and_entities
 from packages.research.loop_research.scaffold import Provenance, RewardTerm, Termination, TrainingScaffold
 from packages.research.loop_research.scaffold_loop import (
     LoopCallError,
@@ -24,6 +25,7 @@ from packages.research.loop_research.scaffold_loop import (
     _check_name_anchoring,
     _check_name_uniqueness,
     _generate_revision,
+    _uncovered_entities,
     run_scaffold_loop,
 )
 from packages.research.loop_research.structural_diff import normalized_weight_distance, term_names
@@ -813,3 +815,154 @@ def test_stagnation_fired_at_revisions_empty_at_default() -> None:
         result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
 
     assert result.cost["stagnation_fired_at_revisions"] == []
+
+
+# ---------------------------------------------------------------------------------------------
+# Increment 2026-12-16 -- ground-truth entity-coverage feedback.
+# ---------------------------------------------------------------------------------------------
+
+
+def _scaffold_from_initial_reply() -> TrainingScaffold:
+    reply = _initial_reply_json()
+    return TrainingScaffold(
+        scaffold_id="sc_test",
+        schema_id="dev-a",
+        schema_digest="sha256:test",
+        task_text=_TASK,
+        reward_terms=tuple(RewardTerm(**t) for t in reply["reward_terms"]),
+        terminations=tuple(Termination(**t) for t in reply["terminations"]),
+        curriculum=(),
+        randomization=(),
+        provenance=Provenance(prompt_version="v1", model_id="test", model_tier="cheap", seed=0),
+    )
+
+
+def test_uncovered_entities_computes_schema_minus_referenced() -> None:
+    """Pure function, no model call. `_initial_reply_json()`'s fixture scaffold references
+    `payload_center`/`shelf_target` (sites) and `s_touch_left` (sensor) only -- every joint and
+    actuator, dev-a's third site (`grip_center`), and the two remaining sensors (`s_payload_pos`,
+    `s_target_pos`) must all come back uncovered, matching the increment's §1 table's shape for
+    dev-a (most sensors unreferenced despite G1 passing)."""
+
+    _, entities = load_model_and_entities(DEV_A_SCHEMA)
+    uncovered = _uncovered_entities(_scaffold_from_initial_reply(), entities)
+
+    assert set(uncovered["joint"]) == set(entities.joints)  # no joint is referenced at all
+    assert set(uncovered["site"]) == {"grip_center"}
+    assert set(uncovered["actuator"]) == set(entities.actuators)  # no actuator referenced
+    assert set(uncovered["sensor"]) == set(entities.sensors) - {"s_touch_left"}
+
+
+def test_uncovered_entities_empty_when_every_entity_is_referenced() -> None:
+    _, entities = load_model_and_entities(DEV_A_SCHEMA)
+    all_symbols = tuple(
+        f"{kind}.{name}"
+        for kind, names in (
+            ("joint", entities.joints),
+            ("site", entities.sites),
+            ("actuator", entities.actuators),
+            ("sensor", entities.sensors),
+        )
+        for name in names
+    )
+    scaffold = TrainingScaffold(
+        scaffold_id="sc_test_full",
+        schema_id="dev-a",
+        schema_digest="sha256:test",
+        task_text=_TASK,
+        reward_terms=(
+            RewardTerm(
+                name="progress__all", weight=1.0, expression="0.0", symbols=all_symbols,
+                rationale="references every entity so nothing is uncovered",
+            ),
+        ),
+        terminations=(
+            Termination(
+                name="timeout_all", predicate="0.0", symbols=all_symbols, cause_label="timeout"
+            ),
+        ),
+        curriculum=(),
+        randomization=(),
+        provenance=Provenance(prompt_version="v1", model_id="test", model_tier="cheap", seed=0),
+    )
+
+    assert _uncovered_entities(scaffold, entities) == {}
+
+
+def test_show_uncovered_entities_false_preserves_existing_behavior() -> None:
+    """Mirrors `stagnation_escalation`'s/`success_stop_threshold`'s own proof pattern: at the
+    default (`False`), today's change must be byte-for-byte inert, including the exact prompt text
+    sent to the model."""
+
+    captured_prompts: list[str] = []
+
+    def run(config: ScaffoldLoopConfig) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json()]
+
+        def fake_invoke(provider_model: str, prompt: str) -> str:
+            captured_prompts.append(prompt)
+            return json.dumps(calls.pop(0))
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=fake_invoke):
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    default_result = run(ScaffoldLoopConfig(max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0))
+    default_prompts = list(captured_prompts)
+    captured_prompts.clear()
+    explicit_false_result = run(
+        ScaffoldLoopConfig(
+            max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0, show_uncovered_entities=False
+        )
+    )
+
+    assert default_result.status == explicit_false_result.status == "completed"
+    assert default_result.cost["calls_by_tier"] == explicit_false_result.cost["calls_by_tier"]
+    assert default_prompts == captured_prompts
+    assert "uncovered_entities" not in default_prompts[1]  # the revision prompt
+
+
+def test_show_uncovered_entities_true_adds_ground_truth_to_the_revision_prompt_only() -> None:
+    """The new evidence line must appear in the revision prompt (not the initial one) and must
+    report the real uncovered set computed from the schema -- not the model's own `self_check`
+    self-report, which this scaffold also makes a (truthful, in this fixture) claim about."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json()]
+
+    def fake_invoke(provider_model: str, prompt: str) -> str:
+        captured_prompts.append(prompt)
+        return json.dumps(calls.pop(0))
+
+    config = ScaffoldLoopConfig(
+        max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0, show_uncovered_entities=True
+    )
+    with patch.object(scaffold_loop, "_invoke", side_effect=fake_invoke):
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    initial_prompt, revision_prompt = captured_prompts
+    assert "uncovered_entities" not in initial_prompt
+    assert "uncovered_entities" in revision_prompt
+
+    _, entities = load_model_and_entities(DEV_A_SCHEMA)
+    expected = _uncovered_entities(result.scaffolds[0], entities)
+    assert json.dumps(expected) in revision_prompt
+    assert "s_payload_pos" in revision_prompt and "s_target_pos" in revision_prompt
+
+
+def test_show_uncovered_entities_adds_zero_model_calls() -> None:
+    """Increment 2026-12-16 §2: "adds zero model calls either way (fattens the existing single
+    revision call's prompt, per C6, rather than adding a new one)." Same call count as the matched
+    `False` run."""
+
+    def run(show: bool) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json()]
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))):
+            config = ScaffoldLoopConfig(
+                max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0,
+                show_uncovered_entities=show,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    shown, hidden = run(True), run(False)
+    assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]

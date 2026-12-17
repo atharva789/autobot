@@ -154,6 +154,39 @@ def _check_name_uniqueness(candidate: TrainingScaffold) -> None:
                 f"(increment 2026-12-08)"
             )
         seen.add(name)
+
+
+def _uncovered_entities(
+    candidate: TrainingScaffold, entities: EntityTable
+) -> dict[str, list[str]]:
+    """specs/012-.../increments/2026-12-16-ground-truth-entity-coverage-feedback.md.
+
+    Which joint/site/actuator/sensor names the schema defines that no reward term or termination
+    references -- computed mechanically, reusing `entity_table.py`'s `EntityTable` and
+    `symbols.py`'s `parse_symbol` (the same functions `_check_name_anchoring` above already calls),
+    never a new heuristic. G1 does not catch this: it only checks that referenced symbols resolve,
+    never what was left out. Read-only; does not decide anything by itself -- a caller shows this
+    to the model (or not, per `ScaffoldLoopConfig.show_uncovered_entities`) and the model decides
+    what, if anything, to do about an uncovered entity."""
+
+    referenced: dict[str, set[str]] = {
+        "joint": set(), "site": set(), "actuator": set(), "sensor": set()
+    }
+    for entry in (*candidate.reward_terms, *candidate.terminations):
+        for sym in entry.symbols:
+            try:
+                parsed = parse_symbol(sym)
+            except SymbolSyntaxError:
+                continue
+            if parsed.kind in referenced:
+                referenced[parsed.kind].add(parsed.entity)
+    return {
+        kind: sorted(entities.names(kind) - referenced[kind])
+        for kind in ("joint", "site", "actuator", "sensor")
+        if entities.names(kind) - referenced[kind]
+    }
+
+
 from packages.research.loop_research.scaffold import (
     ModelTier,
     Provenance,
@@ -212,7 +245,18 @@ class ScaffoldLoopConfig:
     a literal here: the increment is explicit that tau must come from `tau.py`'s derivation (or a
     run log that already recorded a derived value), never a second hand-typed `0.0278` living
     beside the one in eval-contract.md. `run_scaffold_loop` raises eagerly, before any model call,
-    if `stagnation_escalation=True` and `stagnation_tau` is left `None`."""
+    if `stagnation_escalation=True` and `stagnation_tau` is left `None`.
+
+    `show_uncovered_entities` is new (increment 2026-12-16): `_INITIAL_PROMPT`'s `self_check` field
+    asks the model to self-report uncovered entities once, at revision 0, and the claim is never
+    checked or read back (`_build_candidate` only consumes reward_terms/terminations/curriculum/
+    randomization; `TrainingScaffold` has no `self_check` field at all). This flag replaces that
+    reliance with a mechanically computed ground truth (`_uncovered_entities` below, reusing
+    `entity_table.py`/`symbols.py` -- the same functions `_check_name_anchoring` already calls, not
+    a new heuristic) shown in `_REVISION_PROMPT` every revision after the first. `False` (the
+    default) leaves `_REVISION_PROMPT`'s formatted text byte-for-byte identical to every existing
+    call site; adds zero model calls either way (fattens the existing single revision call's
+    prompt, per C6, rather than adding a new one)."""
 
     max_revisions: int = 8
     episodes_per_batch: int = 64
@@ -226,6 +270,7 @@ class ScaffoldLoopConfig:
     success_stop_threshold: float | None = None
     stagnation_escalation: bool = False
     stagnation_tau: float | None = None
+    show_uncovered_entities: bool = False
 
 
 @dataclass(frozen=True)
@@ -323,7 +368,7 @@ being asked to revise it:
 - contact_events: {contact_events}
 - joint_saturation (fraction of steps each limited joint spent at its limit): {joint_saturation}
 - success_rate (context only -- do not revise from this number alone; the histogram above is why
-  it is what it is): {success_rate}
+  it is what it is): {success_rate}{uncovered_entities_line}
 
 Return ONE JSON object, no prose, no code fences, with exactly these keys:
 - "diagnosis": one or two sentences on what the evidence above indicates is going wrong or right.
@@ -635,6 +680,15 @@ def run_scaffold_loop(
             )
         else:
             batch = batches[-1]
+            # Increment 2026-12-16: computed unconditionally (cheap, no model call) so the line is
+            # available either way; only rendered into the prompt when the flag is on, below.
+            uncovered = _uncovered_entities(current, entities)
+            uncovered_entities_line = (
+                "\n- uncovered_entities (ground truth, computed from the schema -- not a "
+                f"self-report; empty means full coverage): {json.dumps(uncovered)}"
+                if config.show_uncovered_entities
+                else ""
+            )
             prompt = _REVISION_PROMPT.format(
                 entity_table=entity_table_text,
                 task=task_text,
@@ -647,6 +701,7 @@ def run_scaffold_loop(
                 contact_events=json.dumps(dict(batch.contact_events)),
                 joint_saturation=json.dumps({k: round(v, 3) for k, v in batch.joint_saturation.items()}),
                 success_rate=round(batch.success_rate, 3),
+                uncovered_entities_line=uncovered_entities_line,
             )
 
         try:

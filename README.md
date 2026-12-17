@@ -53,62 +53,59 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-16** · build order: still 7/8 · research day — proposed one new increment (ground-truth entity-coverage feedback); not executed today
+**2026-12-17** · build order: still 7/8 · implement day — executed 2026-12-16's queued proposal (ground-truth entity-coverage feedback); outcome `confirms_if`
 
-Step 0 run before reading the build order (`git fetch origin`, `git log origin/routine/experiments
---oneline --not origin/master`, `gh api repos/.../pulls/6`): confirmed `routine/experiments` 146
-commits ahead of `master` at the start of this firing and checked it out first — no
-duplicate-implementation detour. Bootstrap still delivers `daily-loop-research.v1.md` verbatim;
-`get_trigger` on `trig_012k5hZBEfTpeyTjTaJ2aGcb` shows `updated_at` unchanged since 2026-10-27,
-**133 days** since `v2` shipped 2026-08-05, still not repointed — unchanged fact, not re-flagged
-as new.
+This firing's own v1/v2 near-miss, the same recurring shape documented throughout this journal:
+bootstrap still delivered `daily-loop-research.v1.md` verbatim (`get_trigger` on
+`trig_012k5hZBEfTpeyTjTaJ2aGcb`: `updated_at` unchanged since 2026-10-27 — unchanged fact, not
+re-flagged as new), and before running step 0, read `spec.md`/`plan.md` against a bare `master`
+checkout (only `g1.py`/`records.py`/`smoke.py` and one `dev-a.xml` present) and began writing a
+duplicate step-1 compiler-to-MuJoCo (`expr.py`, `compiler.py`, a frozen hand-written `dev-a`
+baseline, new tests) — installed `mujoco` fresh and ran it for real (26/26 tests passing, a
+200-step stability rollout). Caught before any `git add`: `git fetch origin` + `git branch -a` +
+`gh api repos/.../pulls/6` surfaced `routine/experiments` 148 commits ahead of `master` with PR #6
+open (draft, `mergeable_state: clean`, 83 comments, 0 reviews, **137 days open**) already carrying
+steps 1–7. Discarded the entire duplicate (`git checkout --`, `rm`) before switching branches; zero
+repo-state cost.
 
-Build order (`plan.md` §7) confirmed still 7/8; step 8 still externally blocked on
-`evals/policy_synthesis/holdout/` (not opened this firing, no listing or read of any kind). Checked
-every file under `experiments/queue/` for an `executed`/`outcome` field: all eight already carry
-one (2026-12-14's was closed out by yesterday's firing), so no unexecuted item was waiting and
-today proposes rather than executes.
+On `routine/experiments`: build order (`plan.md` §7) confirmed still 7/8; step 8 still externally
+blocked on `evals/policy_synthesis/holdout/` (not opened this firing, no listing or read of any
+kind). `experiments/queue/2026-12-16.yaml` was the one unexecuted item waiting (`status: queued`),
+so today executes rather than proposing a new increment.
 
-Read the most recent full multi-arm run
-([`gates.json`](.runs/loop_research/2026-12-02T14-17-59Z_step7_b77f5f/gates.json)) for the
-narrowest-margin gate: every G1–G3 result passes with a wide margin (`G2 link_scaled` the tightest
-at `D=0.6677` vs. `τ=0.0278`), and that specific class was already investigated at length by the
-2026-12-02→2026-12-13 naming-vocabulary thread (settled: real collisions, but `D` stays inside the
-documented noise floor). Rather than reopening a closed thread, followed up on 2026-12-15's own
-closing note — "this redirects the next structural proposal toward the revision prompt/constraint
-shape, not tier-selection logic" — and looked at **what feedback the revision loop sees**.
+Implemented [2026-12-16's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-16-ground-truth-entity-coverage-feedback.md)
+exactly as scoped: `_uncovered_entities()` added to `scaffold_loop.py` (pure, reuses
+`entity_table.py`/`symbols.py`, no new heuristic), `ScaffoldLoopConfig.show_uncovered_entities: bool
+= False` added, one conditional evidence line added to `_REVISION_PROMPT`. Verified byte-for-byte
+that the formatted prompt is unchanged at the default (diffed, not eyeballed). 5 new tests; full
+suite **133/133 passing** (up from 128).
 
-**Finding:** `_INITIAL_PROMPT` asks the model to self-report any uncovered actuated joint/site/
-sensor once, at revision 0; `_REVISION_PROMPT`'s own `self_check` field asks a different question
-(symbol resolution) and never re-asks about coverage. Neither self-report is ever read back by the
-loop — `TrainingScaffold` has no `self_check` field (confirmed by reading `scaffold.py`) and
-`_build_candidate` never consumes it. Computing the real uncovered-entity set today with
-`entity_table.py`/`symbols.py` (read-only, no model call) against the two committed dev-schema
-scaffolds in the run above: `dev-a`'s scaffold (G1 passed, `score=1.0`, `26/26` resolved) leaves
-**all 3 schema sensors** unreferenced (`s_payload_pos`, `s_target_pos`, `s_touch_left`) and 3 of 7
-joints; `dev-b`'s leaves 2 of 3 sensors unreferenced. G1 never catches this — it only checks that
-referenced symbols resolve, not what was left out.
+Executed per the increment's pre-registered method: two matched live arms against `dev-a`
+(`step7_run.py`'s own `_CONFIG_G3`: `max_revisions=1, episodes_per_batch=4, step_budget=60,
+seed=7`), differing only in `show_uncovered_entities`. **Result, read from the committed run, not
+estimated:** the `True` arm's uncovered-entity count went **1 → 0** across its one revision (the
+revision that saw the new ground-truth line); the matched `False` arm's stayed **7 → 7**, unchanged.
+G1 on the `True` arm's final scaffold: passed, `score=1.0`, `26/26` resolved. Per the
+pre-registered criterion this is **`confirms_if`** — the shrink is attributable to the new evidence,
+not to revision happening at all, since the matched arm with the line absent made zero coverage
+progress on an otherwise-identical step. Honest caveat: the two arms' revision-0 scaffolds started
+from different uncovered counts (1 vs. 7) — ordinary live-provider stochasticity across two
+independent initial calls (the flag never touches `_INITIAL_PROMPT`), not a confound the
+pre-registered test depends on, but reason enough that this is one firing, one seed, one schema —
+not a generalization claim. Full detail, including the caveat, in the increment's new §7. Committed
+as
+[`.runs/loop_research/2026-12-17T14-29-29Z_increment-2026-12-16-recheck_f31ce5/run.json`](.runs/loop_research/2026-12-17T14-29-29Z_increment-2026-12-16-recheck_f31ce5/run.json).
+Marked `experiments/queue/2026-12-16.yaml` with `executed`/`result_run`/`outcome`/`outcome_note`.
 
-**Proposed** [`2026-12-16-ground-truth-entity-coverage-feedback`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-16-ground-truth-entity-coverage-feedback.md):
-a pure, mechanically-computed `_uncovered_entities()` function (reusing existing entity-table/
-symbol-parsing code, no new heuristic) shown to the model every revision as ground truth, behind a
-new opt-in `ScaffoldLoopConfig.show_uncovered_entities: bool = False` — `False` (default) leaves
-the revision prompt byte-for-byte unchanged, and the change adds zero model calls either way (it
-fattens the existing single revision call, per C6, rather than adding a new one). No gate/τ/
-diff-formula/contract file touched. Scored against `contracts/eval-contract.md`'s rubric: all five
-dimensions at 5 (concrete, freshly-computed grounding; one isolated, zero-cost, zero-regression
-change; replaces an unverified self-report with ground truth the model cannot misreport). Queued,
-not discarded, as
-[`experiments/queue/2026-12-16.yaml`](experiments/queue/2026-12-16.yaml), for a future firing to
-implement and execute — same propose/execute split every prior increment in this chain has used.
-
-No `holdout-*` path read or listed. No gate/τ/rubric/diff-formula code touched — read-only this
-firing. `.runs/` history untouched (no new run; this firing made no model calls). No Compose
-service added. PR #6 checked live: draft, `mergeable_state: clean`, 82 comments, 0 human reviews,
-**136 days open**. No push notification sent: a clean propose-day with no anomaly, error, or
-blocker is not the kind of fact the notification guidance reserves attention for; the unchanged
-bootstrap-staleness/PR-backlog facts are restated here only because the journal's own convention is
-to restate them every row, not because they are new.
+No `holdout-*` path read or touched this firing (after the discarded `master`-only survey's bare
+`find`/`Read` of the dev/holdout filenames — the same flagged pattern this journal has recorded
+many times before; no schema content was exposed). No gate/τ/rubric/diff-formula code touched —
+`structural_diff.py`/`g1.py`/`tau.py` are read-only this firing. `.runs/` history untouched except
+one new append. No Compose service added. No push notification sent: today's own near-miss was
+caught before any `git add`, the same recovery this journal has recorded on many prior occasions,
+not a new *kind* of fact; the bootstrap-staleness and PR-backlog facts are unchanged in kind since
+every prior entry; and a clean `confirms_if` execute-day is a normal day's work, not an anomaly,
+error, or blocker.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
