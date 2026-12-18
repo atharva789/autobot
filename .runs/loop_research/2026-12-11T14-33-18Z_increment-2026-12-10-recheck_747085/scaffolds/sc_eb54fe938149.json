@@ -1,0 +1,169 @@
+{
+  "scaffold_id": "sc_eb54fe938149",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload_center",
+      "weight": 1.0,
+      "expression": "clamp(site.payload_center.pos.z / site.shelf_target.pos.z, 0.0, 1.0)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Unchanged. Lift progress still rewards raising the payload center toward shelf height, and dropped_payload_center still penalizes falls."
+    },
+    {
+      "name": "bonus__shelf_target",
+      "weight": 2.0,
+      "expression": "clamp((site.payload_center.pos.z - site.shelf_target.pos.z + 0.03) / 0.03, 0.0, 1.0)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Unchanged. The final-lift bonus still applies once a grasp is established."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": -0.5,
+      "expression": "abs(site.grip_center.pos.z - site.payload_center.pos.z)",
+      "symbols": [
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Unchanged. Keeps the grip site coupled to the payload center, which the evidence shows is missing."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 2.0,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Weight raised from 1.0 to 2.0. contact_events was empty across all 20 episodes, so the grasp signal is still the missing precondition. This is the only touch sensor in the schema, and a stronger weight makes establishing contact more attractive to the policy."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": -0.001,
+      "expression": "abs(actuator.m_shoulder.ctrl)",
+      "symbols": [
+        "actuator.m_shoulder.ctrl"
+      ],
+      "rationale": "Unchanged. The shoulder was not saturated, so effort is not the failure mode."
+    },
+    {
+      "name": "smoothness__j_shoulder",
+      "weight": -0.01,
+      "expression": "abs(joint.j_shoulder.qvel)",
+      "symbols": [
+        "joint.j_shoulder.qvel"
+      ],
+      "rationale": "Unchanged. Discourages jerky shoulder lifts that would shake the payload loose."
+    },
+    {
+      "name": "stability__j_base_yaw",
+      "weight": -0.05,
+      "expression": "abs(joint.j_base_yaw.qvel)",
+      "symbols": [
+        "joint.j_base_yaw.qvel"
+      ],
+      "rationale": "Unchanged. The base yaw joint was not saturated."
+    },
+    {
+      "name": "stability__j_finger_left",
+      "weight": -0.05,
+      "expression": "abs(joint.j_finger_left.qvel)",
+      "symbols": [
+        "joint.j_finger_left.qvel"
+      ],
+      "rationale": "Weight raised from -0.02 to -0.05. The left finger still sat at its limit for 25% of steps (down from 20%) under the previous penalty, so the slamming needs a stronger counter-signal."
+    },
+    {
+      "name": "stability__j_finger_right",
+      "weight": -0.05,
+      "expression": "abs(joint.j_finger_right.qvel)",
+      "symbols": [
+        "joint.j_finger_right.qvel"
+      ],
+      "rationale": "Weight raised from -0.02 to -0.05, matching the left finger. The right finger still sat at its limit for 30% of steps under the revision-2 penalty, so the slamming persists and needs a stronger counter-signal."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "site.payload_center.pos.z >= site.shelf_target.pos.z - 0.02",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "dropped_payload_center",
+      "predicate": "site.payload_center.pos.z < 0.1",
+      "symbols": [
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.15
+      ],
+      "advance_when": "success rate above 0.8 over the last 100 episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.3
+      ],
+      "advance_when": "success rate above 0.8 over the last 100 episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.5
+      ],
+      "advance_when": "success rate above 0.8 over the last 100 episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.5
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 13,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_752c40417a09",
+  "motivating_batch_id": "rb_8817cd79c855"
+}

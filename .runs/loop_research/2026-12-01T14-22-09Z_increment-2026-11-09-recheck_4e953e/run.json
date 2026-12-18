@@ -1,0 +1,78 @@
+{
+  "run_id": "2026-12-01T14-22-09Z_increment-2026-11-09-recheck_4e953e",
+  "git_sha": "a796db9db9c2301a3c0de3931c76dbbe807f9ea9",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_963bc11b69f9",
+    "sc_224871a5f061"
+  ],
+  "batches": [],
+  "gates": [
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_963bc11b69f9",
+      "passed": true,
+      "score": 0.9,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "dof_removed",
+        "structural_diff": 0.9,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_224871a5f061",
+        "mutant_scaffold_id": "sc_963bc11b69f9",
+        "dof_removed_hard_check": {
+          "deleted_joint": "j_shoulder",
+          "offending_symbols": [],
+          "passed": true
+        }
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "cheap": 1,
+      "frontier": 0
+    },
+    "wall_clock_s": 24.44
+  },
+  "replay": {
+    "note": "validation run for increment 2026-11-09 (self_check field added to _INITIAL_PROMPT); single dof_removed arm only, per the increment's own method",
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-11-09-initial-prompt-self-check.md",
+    "queue_manifest": "experiments/queue/2026-11-09.yaml",
+    "baseline_run": ".runs/loop_research/2026-08-11T13-56-25Z_step7_9fc352/run.json",
+    "baseline_scaffold": ".runs/loop_research/2026-08-11T13-56-25Z_step7_9fc352/scaffolds/sc_224871a5f061.json",
+    "prior_structural_diff": 0.6357,
+    "task_text": "lift the payload to shelf height",
+    "config": {
+      "seed": 11,
+      "max_revisions": 0,
+      "episodes_per_batch": 4,
+      "step_budget": 60,
+      "max_compile_retries": 1
+    }
+  },
+  "manifest_path": null,
+  "control": {
+    "note": "single-arm targeted validation of the 2026-11-09 increment; the other five step-7 arms are unaffected by this prompt change's test and are not re-run here",
+    "loop_status": "completed",
+    "loop_cost": {
+      "usd_total": 0.0,
+      "usd_ceiling": 5.0,
+      "ceiling_hit": false,
+      "calls_by_tier": {
+        "cheap": 1,
+        "frontier": 0
+      }
+    },
+    "tau": 0.0278,
+    "tau_source": ".runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json",
+    "prior_structural_diff": 0.6357,
+    "new_structural_diff": 0.9,
+    "outcome": "confirmed"
+  }
+}

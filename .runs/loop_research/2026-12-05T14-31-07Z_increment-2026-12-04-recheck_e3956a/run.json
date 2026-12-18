@@ -1,0 +1,167 @@
+{
+  "run_id": "2026-12-05T14-31-07Z_increment-2026-12-04-recheck_e3956a",
+  "git_sha": "45c3b9de05ee290918e38f4889de6ac82afa4a36",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_623a36355e1e",
+    "sc_63eb0018912e",
+    "sc_0441c38cea92",
+    "sc_28be887366c5",
+    "sc_861c427dbcc7"
+  ],
+  "batches": [],
+  "gates": [
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_63eb0018912e",
+      "passed": true,
+      "score": 0.5615,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "link_scaled",
+        "structural_diff": 0.5615,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_623a36355e1e",
+        "mutant_scaffold_id": "sc_63eb0018912e"
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_0441c38cea92",
+      "passed": true,
+      "score": 0.7033,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "limits_altered",
+        "structural_diff": 0.7033,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_623a36355e1e",
+        "mutant_scaffold_id": "sc_0441c38cea92"
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_28be887366c5",
+      "passed": true,
+      "score": 0.6111,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "dof_removed",
+        "structural_diff": 0.6111,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_623a36355e1e",
+        "mutant_scaffold_id": "sc_28be887366c5",
+        "dof_removed_hard_check": {
+          "deleted_joint": "j_shoulder",
+          "offending_symbols": [],
+          "passed": true
+        }
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_861c427dbcc7",
+      "passed": true,
+      "score": 0.6857,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "topology_swapped",
+        "structural_diff": 0.6857,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_623a36355e1e",
+        "mutant_scaffold_id": "sc_861c427dbcc7"
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "cheap": 5,
+      "frontier": 0
+    },
+    "wall_clock_s": 159.65,
+    "note": "local claude-code/haiku substitute provider; direct CLI probing during this same session showed nonzero total_cost_usd per call (subscription billing), contradicting this field's longstanding \"no API spend\" note elsewhere in this repo's run logs -- flagged here and in routines/registry.md rather than silently carried forward; not re-measured precisely this run."
+  },
+  "replay": {
+    "loop": "scaffold_v1",
+    "task_text": "lift the payload to shelf height",
+    "cheap_model": "claude-code/haiku",
+    "frontier_model": "claude-code/sonnet",
+    "g2_config": {
+      "seed": 11,
+      "max_revisions": 0,
+      "episodes_per_batch": 4,
+      "step_budget": 60
+    },
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b"
+  },
+  "manifest_path": null,
+  "control": {
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-12-04-symbol-anchored-term-naming.md",
+    "queue_manifest": "experiments/queue/2026-12-04.yaml",
+    "motivating_run": ".runs/loop_research/2026-12-02T14-17-59Z_step7_b77f5f/run.json",
+    "tau": 0.0278,
+    "tau_source": ".runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json",
+    "aborted_arms": [],
+    "g2_by_class": {
+      "link_scaled": {
+        "passed": true,
+        "structural_diff": 0.5615
+      },
+      "limits_altered": {
+        "passed": true,
+        "structural_diff": 0.7033
+      },
+      "dof_removed": {
+        "passed": true,
+        "structural_diff": 0.6111
+      },
+      "topology_swapped": {
+        "passed": true,
+        "structural_diff": 0.6857
+      }
+    },
+    "component_decomposition": {
+      "link_scaled": {
+        "term_names": 0.7778,
+        "symbol_set": 0.4615,
+        "termination_causes": 0.6667,
+        "weight_distance": 0.011,
+        "D": 0.5615
+      },
+      "limits_altered": {
+        "term_names": 0.8889,
+        "symbol_set": 0.6111,
+        "termination_causes": 0.75,
+        "weight_distance": 0.3,
+        "D": 0.7033
+      },
+      "dof_removed": {
+        "term_names": 0.9231,
+        "symbol_set": 0.4286,
+        "termination_causes": 0.6667,
+        "weight_distance": 0.009,
+        "D": 0.6111
+      },
+      "topology_swapped": {
+        "term_names": 0.9091,
+        "symbol_set": 0.6818,
+        "termination_causes": 0.75,
+        "weight_distance": 0.011,
+        "D": 0.6857
+      }
+    },
+    "confirms_if_met": false,
+    "refutes_if_met": false,
+    "outcome": "inconclusive",
+    "outcome_detail": "Neither confirms_if nor refutes_if cleanly met: max |term_names - symbol_set| gap is 0.4945 (not <=0.1) while min D/tau is 20.20x (not <3x). See decompositions for detail; neither pre-registered outcome fired.",
+    "note": "single-dimension recheck of the naming-anchoring constraint only; dev-b and the G3 cross-body arm are unaffected by this change's test and are not re-run here (same scope as increment_2026_11_09_recheck.py)."
+  }
+}

@@ -1,0 +1,66 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2026-12-18-stagnation-self-diff-feedback.md
+# for whichever runner picks this up first: the compute plane (once OPENAI_API_KEY exists,
+# routines/budget-log.md) or a future local-substitute firing (routines/registry.md "Local
+# substitute mode"). Nothing in this repo currently auto-executes a queued manifest's described
+# change — this is a recorded intent for a human or a future firing to act on, not a self-running
+# job today.
+purpose: research-proposal
+created: 2026-12-18
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-18-stagnation-self-diff-feedback.md
+targets_gate: none directly — targets the revision prompt's evidence shape (loop-contract.md C3),
+  one level below G2/G3; direct follow-on to 2026-12-14's refuted tier-escalation proposal
+tau_source: .runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json
+tau: 0.0278
+motivating_run: .runs/loop_research/2026-12-15T14-37-37Z_increment-2026-12-14-recheck_ee66d1/run.json
+motivating_observation: >
+  2026-12-14's stagnation_escalation mechanism fired at every revision offered the chance
+  (stagnation_fired_at_revisions=[1, 2, 3] of 3) but the frontier-forced replacement's own
+  D(parent, child) stayed below tau=0.0278 at all three (0.0133, 0.0, 0.0), while a matched
+  no-escalation run produced larger diffs at the same three indices (0.035, 0.0821, 0.0429), all
+  above tau. That increment's own section 4a concluded the bottleneck is "the revision
+  prompt/constraint shape itself, not which model tier answers it," and explicitly redirected the
+  next proposal there. This manifest is that next proposal: instead of switching tiers on a
+  stagnant revision, compute the same structural_diff() between the current scaffold and its own
+  parent (already available for free from the scaffolds list scaffold_loop.py already keeps) and
+  show the model that number, unconditionally computed but only rendered when the new
+  stagnation_feedback flag is set — never forcing a different model, never touching tau or the
+  diff formula.
+change:
+  file: packages/research/loop_research/scaffold_loop.py
+  status: not yet implemented
+  description: >
+    New opt-in ScaffoldLoopConfig field `stagnation_feedback: bool = False`. When True, the
+    revision prompt gains one conditional evidence line reporting D(scaffolds[-2], scaffolds[-1])
+    against stagnation_tau -- the exact structural_diff() the gates use, not a new metric -- and
+    asking for a structurally larger edit when that diff is below tau. False (default) is
+    byte-for-byte identical to current behavior; composable with, and independent of, the existing
+    stagnation_escalation flag. No gate/tau/diff-formula/contract file touched.
+method: >
+  Matched pair of live runs on dev-a, max_revisions>=3, identical seed/config apart from
+  stagnation_feedback, tau read from the committed calibration run (never a second hand-typed
+  0.0278). Compare each arm's own D(parent, child) at the revision immediately following a
+  flagged-stagnant scaffold against the matched arm at the same index, AND require the
+  four-component breakdown (term_names/symbol_set/termination_causes/weight_distance, via
+  structural_diff.py's own component functions -- the same decomposition the 2026-12-12
+  g3-naming-recheck already used) for any revision cited as evidence, not just the aggregate D.
+confirms_if: >
+  The feedback arm's post-stagnation D(parent, child) exceeds tau more often, or by a larger
+  margin, than the matched no-feedback arm at the same revision index(es), AND the increase is not
+  concentrated entirely in term_names/weight_distance (the two components cheapest to move without
+  a real behavioral change) while symbol_set/termination_causes stay flat.
+refutes_if: >
+  The fed-back number does not change the next revision's D(parent, child) relative to the matched
+  no-feedback arm -- i.e. showing the model the number does not help it act on the number, the same
+  failure shape 2026-12-14 found for switching tiers, and a stronger finding than that one (it
+  would mean neither of this chain's two stagnation fixes has worked).
+cost_estimate_usd: 0.0
+status: queued
+note: >
+  Proposed 2026-12-18, build order confirmed still 7/8 (step 8 externally blocked on
+  evals/policy_synthesis/holdout/ -- not opened this firing). Same propose/execute split every
+  prior increment in this chain has used (2026-11-09, 2026-12-02, 2026-12-04, 2026-12-06,
+  2026-12-08, 2026-12-10, 2026-12-12, 2026-12-14, 2026-12-16).

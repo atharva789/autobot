@@ -1,0 +1,164 @@
+{
+  "run_id": "2026-12-17T14-29-29Z_increment-2026-12-16-recheck_f31ce5",
+  "git_sha": "f3c553a28cb1e4bc6e85d405e8df73a1e82a9e1e",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_30e29710a6de",
+    "sc_bdeed6995729",
+    "sc_1766cd5e8266",
+    "sc_1910c8dac0b1"
+  ],
+  "batches": [
+    "rb_98f17b14f573",
+    "rb_cb16fb6fe170"
+  ],
+  "gates": [
+    {
+      "gate": "G1",
+      "scaffold_id": "sc_bdeed6995729",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 26,
+        "total": 26,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "shown_arm": {
+        "cheap": 2,
+        "frontier": 0
+      },
+      "hidden_arm": {
+        "cheap": 2,
+        "frontier": 0
+      }
+    },
+    "wall_clock_s": 132.16,
+    "note": "local claude-code/haiku substitute provider (routines/registry.md 'Local substitute mode'); this project's own cost accounting reports usd_total=0.0 for this provider (scaffold_loop.py: 'cost_usd_total += 0.0')."
+  },
+  "replay": {
+    "loop": "scaffold_v1",
+    "task_text": "lift the payload to shelf height",
+    "cheap_model": "claude-code/haiku",
+    "frontier_model": "claude-code/sonnet",
+    "shared_config": {
+      "max_revisions": 1,
+      "episodes_per_batch": 4,
+      "step_budget": 60,
+      "seed": 7
+    },
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b"
+  },
+  "manifest_path": null,
+  "control": {
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-12-16-ground-truth-entity-coverage-feedback.md",
+    "queue_manifest": "experiments/queue/2026-12-16.yaml",
+    "shown_arm": {
+      "scaffolds": 2,
+      "batches": 1,
+      "uncovered_counts_by_revision": [
+        1,
+        0
+      ],
+      "uncovered_entities_by_revision": [
+        {
+          "sensor": [
+            "s_target_pos"
+          ]
+        },
+        {}
+      ],
+      "calls_by_tier": {
+        "cheap": 2,
+        "frontier": 0
+      },
+      "status": "completed"
+    },
+    "hidden_arm": {
+      "scaffolds": 2,
+      "batches": 1,
+      "uncovered_counts_by_revision": [
+        7,
+        7
+      ],
+      "uncovered_entities_by_revision": [
+        {
+          "joint": [
+            "j_finger_left",
+            "j_finger_right",
+            "j_payload_free",
+            "j_shoulder"
+          ],
+          "actuator": [
+            "m_finger_right"
+          ],
+          "sensor": [
+            "s_payload_pos",
+            "s_target_pos"
+          ]
+        },
+        {
+          "joint": [
+            "j_finger_left",
+            "j_finger_right",
+            "j_payload_free",
+            "j_shoulder"
+          ],
+          "actuator": [
+            "m_finger_right"
+          ],
+          "sensor": [
+            "s_payload_pos",
+            "s_target_pos"
+          ]
+        }
+      ],
+      "calls_by_tier": {
+        "cheap": 2,
+        "frontier": 0
+      },
+      "status": "completed"
+    },
+    "g1_on_shown_final_scaffold": {
+      "gate": "G1",
+      "scaffold_id": "sc_bdeed6995729",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 26,
+        "total": 26,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    },
+    "outcome": "confirms_if",
+    "outcome_detail": "revision-0 uncovered count 1 -> revision-1 0 (delta 1) in the show_uncovered_entities=True arm, strictly smaller and not matched by the False arm's own delta (7 -> 7, delta 0); G1 did not regress on the revised scaffold (passed=True).",
+    "note": "single-dimension recheck of ScaffoldLoopConfig.show_uncovered_entities only; no gate threshold, tau derivation, diff formula, or rubric criterion edited."
+  }
+}

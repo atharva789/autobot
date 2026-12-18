@@ -1,0 +1,208 @@
+{
+  "scaffold_id": "sc_535d2a150381",
+  "schema_id": "dev-b",
+  "schema_digest": "sha256:6812aa6aa66f2fa63698d5b42a6d10309c334282925c6eec4ce8e5640cefd02c",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "shelf_height_error",
+      "weight": 1.0,
+      "expression": "-abs(site.shelf_target.pos.z - body.payload.pos.z)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "rationale": "Primary dense signal: penalizes the vertical gap between the payload body and the shelf_target site, so the policy is rewarded for bringing the payload to shelf height. Uses only the z axis because the task is a height target."
+    },
+    {
+      "name": "carriage_lift_progress",
+      "weight": 0.3,
+      "expression": "clamp(joint.z_slide.qpos, 0.0, 0.3)",
+      "symbols": [
+        "joint.z_slide.qpos"
+      ],
+      "rationale": "Rewards upward travel of the z_slide joint, which carries the gripper assembly, up to a bounded 0.3 m. Assumes positive qpos on z_slide is upward; this must be confirmed against the schema. The clamp limits the incentive to lift without a payload."
+    },
+    {
+      "name": "grip_on_payload",
+      "weight": 0.3,
+      "expression": "-abs(site.grip_center.pos.x - site.payload_center.pos.x) - abs(site.grip_center.pos.y - site.payload_center.pos.y) - abs(site.grip_center.pos.z - site.payload_center.pos.z)",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Keeps the grip_center site aligned with payload_center using L1 distance per axis. This encourages a stable grasp before lifting. L1 is used because the grammar has no square root."
+    },
+    {
+      "name": "jaw_contact",
+      "weight": 0.2,
+      "expression": "clamp(sensor.s_touch_jaw, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_jaw"
+      ],
+      "rationale": "Rewards contact between the jaw and the payload from s_touch_jaw. The clamp bounds the signal so that high touch readings cannot dominate the reward."
+    },
+    {
+      "name": "carriage_centering",
+      "weight": 0.05,
+      "expression": "-abs(joint.x_slide.qpos) - abs(joint.y_slide.qpos)",
+      "symbols": [
+        "joint.x_slide.qpos",
+        "joint.y_slide.qpos"
+      ],
+      "rationale": "Small penalty for the carriage drifting away from the zero position on the x and y rails. This keeps the lift approximately over the shelf and reduces swing."
+    },
+    {
+      "name": "actuation_effort",
+      "weight": 0.01,
+      "expression": "-abs(actuator.a_x.ctrl) - abs(actuator.a_y.ctrl) - abs(actuator.a_z.ctrl) - abs(actuator.a_jaw.ctrl)",
+      "symbols": [
+        "actuator.a_x.ctrl",
+        "actuator.a_y.ctrl",
+        "actuator.a_z.ctrl",
+        "actuator.a_jaw.ctrl"
+      ],
+      "rationale": "Light control-effort regularizer over all four actuators to discourage saturated or jittery commands. Weight is kept small so it does not override task progress."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "payload_dropped",
+      "predicate": "body.payload.pos.z < 0.05",
+      "symbols": [
+        "body.payload.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    },
+    {
+      "name": "jaw_over_travel",
+      "predicate": "abs(joint.jaw_slide.qpos) > 0.08",
+      "symbols": [
+        "joint.jaw_slide.qpos"
+      ],
+      "cause_label": "jaw_limit_exceeded"
+    },
+    {
+      "name": "z_over_travel",
+      "predicate": "abs(joint.z_slide.qpos) >= 0.35",
+      "symbols": [
+        "joint.z_slide.qpos"
+      ],
+      "cause_label": "z_limit_exceeded"
+    },
+    {
+      "name": "shelf_reached",
+      "predicate": "abs(site.shelf_target.pos.z - body.payload.pos.z) < 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "cause_label": "success"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.0
+      ],
+      "advance_when": "rolling success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 0,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        0.4
+      ],
+      "advance_when": "rolling success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.025
+      ],
+      "advance_when": "rolling success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        0.7
+      ],
+      "advance_when": "rolling success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.05
+      ],
+      "advance_when": "final stage; evaluate on held-out episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.0
+      ],
+      "advance_when": "final stage; evaluate on held-out episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.0
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.05
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_start_xy_jitter",
+      "range": [
+        0.0,
+        0.02
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "jaw_friction",
+      "range": [
+        0.6,
+        1.2
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 7,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": null,
+  "motivating_batch_id": null
+}

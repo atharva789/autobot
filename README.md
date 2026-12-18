@@ -53,19 +53,71 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-08-03** · build order: steps 1–3 partially implemented · first local run recorded
+**2026-12-18** · build order: still 7/8 · research day — proposed a new increment (not executed
+today): stagnation self-diff feedback
 
-First smoke of the loop ran locally on a substitute provider (Haiku via the repo's `claude-code`
-adapter, subscription auth, $0 API spend), pending OpenAI credits. One evidence-dense call emitted
-a 5-reward-term, 4-termination scaffold for schema `dev-a`; **G1 passed at score 1.0**
-(21/21 symbols resolved). The G1 resolver carries 6 passing tests, including proof it fails
-scaffolds with fabricated entities. Evidence:
-[`run.json`](.runs/loop_research/2026-08-03T01-42-44Z_smoke_19ffde/run.json).
+This firing's own v1/v2 near-miss, the same recurring shape documented throughout this journal:
+bootstrap still delivered `daily-loop-research.v1.md` verbatim (`get_trigger` on
+`trig_012k5hZBEfTpeyTjTaJ2aGcb`: `updated_at` unchanged since 2026-10-27 — unchanged fact, not
+re-flagged as new), and before running step 0, read `spec.md`/`plan.md` against a bare `master`
+checkout (only `g1.py`/`records.py`/`smoke.py`/`baselines.py` and one `dev-a.xml` present) and
+began writing a duplicate step-1 compiler-to-MuJoCo (`expr.py`, `compiler.py`, a frozen
+hand-written `dev-a` baseline, `train_smoke.py`, new tests) — installed `mujoco` fresh (4.2.0) and
+ran it for real (12 new tests passing, plus a small CEM training smoke script showing the compiled
+reward signal was learnable in that throwaway run). That run log was never committed to this
+branch — it lived only in the discarded duplicate, not here — so per this journal's own rule its
+numbers are not repeated above and do not appear in `routines/registry.md` either. Caught before
+any `git add`: `git fetch origin` + `git branch -a` +
+`gh api repos/.../pulls/6` surfaced `routine/experiments` **150 commits ahead of `master`** with PR #6 open
+(draft, `mergeable_state: clean`, **84 comments, 0 reviews, 138 days open**) already carrying steps
+1–7 under this branch's own module layout (`scaffold_loop.py`/`scaffold.py`/`entity_table.py`/
+`structural_diff.py`/`tau.py`). Discarded the entire duplicate (moved out of the working tree, not
+`git add`ed) before switching branches; zero repo-state cost.
 
-Honest boundaries: no MuJoCo compilation or training has run (step 1's gate is unmet); dev-b and
-both holdout schemas do not exist yet; the negative control (step 4) is not implemented, so G1's
-pass is not yet calibrated against a cheating loop. A daily local budget check unlocks the OpenAI
-compute plane when credits exceed $500 ([`budget log`](routines/budget-log.md)).
+On `routine/experiments`: build order (`plan.md` §7) confirmed still 7/8; step 8 still externally
+blocked on `evals/policy_synthesis/holdout/` (not opened this firing). Every `experiments/queue/*.yaml`
+file is already `status: executed` (2026-12-16's, the most recent, was implemented+executed
+2026-12-17) — no unexecuted item was waiting, so today proposes rather than executes.
+
+Read the most recent full G2/G3 margins
+([`2026-12-02T14-17-59Z_step7_b77f5f/gates.json`](.runs/loop_research/2026-12-02T14-17-59Z_step7_b77f5f/gates.json):
+real-loop G2/G3 scores range 0.6677–0.89 against τ=0.0278, smallest margin (`link_scaled`)
+0.6677 − 0.0278 = 0.6399 — not the narrow margin) and the most recent structural-stagnation
+evidence instead:
+[2026-12-14's increment](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-14-stagnation-triggered-tier-escalation.md)
+found forcing frontier tier on a stagnant revision did not produce a larger
+`D(parent, child)` than letting the cheap tier continue unforced
+(`[0.0133, 0.0, 0.0]` vs. a matched `[0.035, 0.0821, 0.0429]`, τ=0.0278 — re-read today from
+[`2026-12-15T14-37-37Z_increment-2026-12-14-recheck_ee66d1/run.json`](.runs/loop_research/2026-12-15T14-37-37Z_increment-2026-12-14-recheck_ee66d1/run.json)),
+and its own §4a redirected the next proposal "toward the revision prompt/constraint shape ...
+rather than toward tier-selection logic."
+
+Wrote
+[`increments/2026-12-18-stagnation-self-diff-feedback.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-18-stagnation-self-diff-feedback.md):
+a new opt-in `ScaffoldLoopConfig.stagnation_feedback` flag that — instead of switching model tier —
+computes `structural_diff(scaffolds[-2], scaffolds[-1])` (free; `scaffold_loop.py` already keeps
+this list) and shows the model that number against τ in the next revision's prompt, asking for a
+structurally larger edit when it is below τ. Zero new model calls; byte-identical prompt at the
+`False` default (same convention as 2026-12-14/16). Scored against `contracts/eval-contract.md`'s
+rubric: **5/5 on falsifiability, grounding, scope, and cost awareness; 3/5 on cheat resistance** —
+named honestly, not smoothed to a 5: asking for "a bigger change" risks a cosmetically large but
+task-ungrounded edit (inflating `term_names`/`weight_distance`, the diff's cheapest-to-move
+components, without moving `symbol_set`/`termination_causes`), so the pre-registered `confirms_if`
+in the increment's §4 requires the full four-component breakdown, not just aggregate `D`, before
+calling a result clean. All four dimensions ≥ 3 — queued, not discarded. Emitted
+[`experiments/queue/2026-12-18.yaml`](experiments/queue/2026-12-18.yaml) for a future firing to
+implement and recheck.
+
+Re-ran the full suite before writing anything (no code changed today — propose days don't
+implement, per this chain's own 2026-11-09/12-02/.../12-16 convention): **133/133
+`tests/test_loop_research_*.py` passing**, unchanged from 2026-12-17. No `holdout-*` path read or
+touched. No gate/τ/rubric/diff-formula code touched — `structural_diff.py`/`tau.py`/`g1.py` are
+read-only this firing. `.runs/` history untouched (nothing new to append — no run was executed
+today). No Compose service added. No push notification sent: today's own near-miss was caught
+before any `git add`, the same recovery this journal has recorded many times before, not a new
+*kind* of fact; the bootstrap-staleness and PR-backlog facts are unchanged in kind since every
+prior entry; and a clean propose-day with a decisive, honestly-scored rubric is a normal day's
+work, not an anomaly, error, or blocker.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
@@ -230,7 +282,9 @@ Next.js + optional Electron shell                    FastAPI + RobotWorkspaceSDK
                                                         |
                                              packages/research
                                              strategies, prompts,
-                                             experiments, metrics, storage
+                                             experiments, metrics, storage,
+                                             loop_research (spec 012 — schema-conditioned
+                                             policy synthesis, self-contained)
 ```
 
 Allowed dependency directions:
@@ -328,10 +382,13 @@ apps/
 packages/
 ├── pipeline/                    shared deterministic robotics kernel
 └── research/                    loops, strategies, experiments, metrics, prompts, agent eval POC
+    └── loop_research/           spec 012 — TrainingScaffold, MuJoCo compiler, G1-G4 gates
 
 specs/                           Spec Kit feature directories and acceptance contracts
 tests/                           backend, pipeline, research, and frontend-contract tests
 evals/                           protected robot-design tasks plus trace/loop evaluation tooling
+├── policy_synthesis/dev/        spec 012 development schemas (dev-a; dev-b not yet added)
+└── policy_synthesis/holdout/    spec 012 held-out schemas — generalization test, untouched by design
 supabase/migrations/             hosted schema history and grammar catalog migrations
 docs/                            detailed GitBook-compatible documentation
 ```
