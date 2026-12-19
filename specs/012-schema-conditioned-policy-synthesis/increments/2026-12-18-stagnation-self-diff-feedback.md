@@ -1,8 +1,8 @@
 # Increment 2026-12-18 — stagnation self-diff feedback
 
-**Status:** proposed, not implemented. Queued as
-[`experiments/queue/2026-12-18.yaml`](../../../experiments/queue/2026-12-18.yaml) for a future
-firing to implement + recheck.
+**Status:** implemented and executed 2026-12-19 — outcome `confirms_if` (§7). Same propose/execute
+split 2026-11-09/2026-12-02/2026-12-04/2026-12-06/2026-12-08/2026-12-10/2026-12-12/2026-12-14/
+2026-12-16 used.
 **Targets:** loop structure — "what feedback it sees" (routine prompt v2 §"Decide what today is";
 loop-contract.md C3). Picks up exactly where
 [2026-12-14's increment](2026-12-14-stagnation-triggered-tier-escalation.md) left off: its own §4a
@@ -170,3 +170,79 @@ ever showing evidence and leaving the edit shape implicit — rather than trying
 4 of 5 dimensions at 5, one honestly at 3 for a named, structural reason — all ≥ 3, queued, not
 discarded. The low score is itself evidence for how the recheck must be read, not a defect to
 paper over before queuing it.
+
+## 7. Execution (2026-12-19) — outcome `confirms_if`
+
+Implemented exactly as scoped in §2: `ScaffoldLoopConfig.stagnation_feedback: bool = False` added,
+the eager-validation check widened to `(stagnation_escalation or stagnation_feedback) and
+stagnation_tau is None`, one conditional `stagnation_notice` line added to `_REVISION_PROMPT`
+alongside the existing `uncovered_entities_line`, computed from `structural_diff(scaffolds[-2],
+scaffolds[-1])` exactly as specified — zero new state, zero new model call. Verified byte-for-byte
+inert at the default (`False`) via the formatted-prompt-identity test, mirroring 2026-12-14/16's
+own proof pattern. 7 new tests in `tests/test_loop_research_step7.py` (tau validation; the notice
+absent until a second revision is possible, since `own_diff` needs `scaffolds[-2]`; below-tau and
+above-tau wording against fixtures with known `D`; zero added model calls; composability with
+`stagnation_escalation`); full `loop_research` suite 140/140 passing (up from 133 before this
+change).
+
+Executed per §4's pre-registered method via
+[`increment_2026_12_18_recheck.py`](../../../packages/research/loop_research/increment_2026_12_18_recheck.py):
+two matched live arms against `dev-a`, `max_revisions=3, episodes_per_batch=4, step_budget=60,
+seed=23`, differing only in `stagnation_feedback`, τ=0.0278 read from the same committed
+calibration run 2026-12-14's recheck used
+(`.runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json`). Committed result:
+[`.runs/loop_research/2026-12-19T14-20-04Z_increment-2026-12-18-recheck_9b5f15/run.json`](../../../.runs/loop_research/2026-12-19T14-20-04Z_increment-2026-12-18-recheck_9b5f15/run.json).
+
+| Arm | `consecutive_structural_diffs` (revisions 1→2→3→4) |
+| --- | --- |
+| `stagnation_feedback=True` | `[0.1679, 0.0, 0.1875]` |
+| `stagnation_feedback=False` (matched) | `[0.0364, 0.1041, 0.0]` |
+
+The feedback arm's own diff sequence flags exactly one stagnant position: `diffs[1] = 0.0 < τ`
+(the scaffold about to be revised next was itself a near-identical edit of its own parent). Per
+§4's pre-registered comparison, the cited evidence is the *next* revision's diff at that position,
+`diffs[2]`:
+
+| | Feedback arm's `D(parent, child)` at the cited position | Matched (no-feedback) arm, same position |
+| --- | --- | --- |
+| Value | `0.1875` | `0.0` |
+| vs. τ=0.0278 | above | below |
+
+Four-component breakdown of the feedback arm's cited pair (`structural_diff.py`'s own
+`term_names()`/`symbol_set()`/`termination_causes()`/`normalized_weight_distance()`, per §4's
+requirement — not just the aggregate):
+
+| Component | Value | Weight |
+| --- | --- | --- |
+| `term_names` | 0.25 | 0.40 |
+| `symbol_set` | **0.35** | 0.25 |
+| `termination_causes` | 0.0 | 0.20 |
+| `normalized_weight_distance` | 0.0 | 0.15 |
+
+G1 on the feedback arm's final (revision-3) scaffold: passed, `score=1.0`, `23/23` resolved
+(`gates.json` in the run directory).
+
+**Outcome: `confirms_if`.** All three of §4's pre-registered conditions are met on this one
+observation: the cited next-revision diff (`0.1875`) exceeds τ, it exceeds τ more often than the
+matched arm at the same position (`0`, i.e. 1-of-1 vs. 0-of-1), and — the dimension §6 scored a 3
+on and flagged as the condition that would make a clean pass untrustworthy — the increase is
+**not** concentrated in the two cheapest-to-move components: `symbol_set` (0.35) moved *more* than
+`term_names` (0.25), and `normalized_weight_distance` stayed at exactly `0.0`. A model shown "this
+edit didn't register, make a bigger one" responded by touching which schema entities the scaffold
+references, not merely by relabeling or reweighting existing terms — the specific failure mode §6
+worried about did not occur here.
+
+**Honest caveats, read before over-interpreting this:** (1) **n=1.** Only one revision in one live
+run happened to land below τ; this is a single stagnation event under one seed, one schema, one
+task. (2) The two arms are independent live-model trajectories from revision 1 onward (each arm's
+own call, per §5) — the feedback arm's revision-2 scaffold (which triggers the notice) is not the
+*same* object as the matched arm's revision-2 scaffold, so this compares each arm's own
+subsequent behavior relative to its own prior event, exactly as §5 pre-registered, not two arms
+converging on an identical counterfactual. (3) The matched arm's diff at the same position
+happened to be `0.0`, the lowest possible value, which makes the feedback arm's `0.1875` look
+better by comparison than it might against a matched arm whose unprompted diff at that position
+was merely mediocre rather than zero. (4) This does not retroactively confirm or refute
+2026-12-14's tier-escalation finding, which remains its own, separately-evidenced `refutes_if`. A
+second recheck at a different seed/schema, or one that yields more than one stagnant position to
+average over, would be a meaningfully stronger version of this test — out of scope for today's
+single pre-registered execution.

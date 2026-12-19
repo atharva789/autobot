@@ -58,9 +58,24 @@ refutes_if: >
   failure shape 2026-12-14 found for switching tiers, and a stronger finding than that one (it
   would mean neither of this chain's two stagnation fixes has worked).
 cost_estimate_usd: 0.0
-status: queued
+status: executed
+executed: 2026-12-19
+result_run: .runs/loop_research/2026-12-19T14-20-04Z_increment-2026-12-18-recheck_9b5f15/run.json
+outcome: confirms_if
+outcome_note: >
+  Two matched live arms against dev-a (max_revisions=3, episodes_per_batch=4, step_budget=60,
+  seed=23), differing only in stagnation_feedback. Feedback arm's consecutive_structural_diffs:
+  [0.1679, 0.0, 0.1875]; matched arm's: [0.0364, 0.1041, 0.0]. One stagnant position found in the
+  feedback arm (diffs[1]=0.0 < tau=0.0278); the cited next-revision diff (diffs[2]=0.1875) cleared
+  tau while the matched arm's same-position diff (0.0) did not. Four-component breakdown of the
+  cited pair: term_names=0.25, symbol_set=0.35, termination_causes=0.0,
+  normalized_weight_distance=0.0 -- the increase was led by symbol_set, not by the two
+  cheapest-to-move components (term_names/weight_distance), which is what the pre-registered
+  confirms_if required beyond the aggregate D. G1 on the feedback arm's final scaffold: passed,
+  score=1.0. Honest caveat: n=1 stagnant position, one seed, one schema -- see the increment's §7
+  for full detail, including why this does not retroactively change 2026-12-14's separate
+  refutes_if finding.
 note: >
-  Proposed 2026-12-18, build order confirmed still 7/8 (step 8 externally blocked on
-  evals/policy_synthesis/holdout/ -- not opened this firing). Same propose/execute split every
-  prior increment in this chain has used (2026-11-09, 2026-12-02, 2026-12-04, 2026-12-06,
-  2026-12-08, 2026-12-10, 2026-12-12, 2026-12-14, 2026-12-16).
+  Proposed 2026-12-18, executed 2026-12-19, same propose/execute split every prior increment in
+  this chain has used (2026-11-09, 2026-12-02, 2026-12-04, 2026-12-06, 2026-12-08, 2026-12-10,
+  2026-12-12, 2026-12-14, 2026-12-16).

@@ -1,0 +1,24 @@
+{
+  "batch_id": "rb_3808670a953b",
+  "scaffold_id": "sc_21d77ad0f776",
+  "episodes": 4,
+  "step_budget": 60,
+  "success_rate": 0.0,
+  "termination_histogram": {
+    "failure_payload_dropped": 4
+  },
+  "contact_events": {
+    "2_pad_right": 3
+  },
+  "joint_saturation": {
+    "j_base_yaw": 0.0,
+    "j_shoulder": 0.0,
+    "j_elbow": 0.0,
+    "j_wrist": 0.0,
+    "j_finger_left": 0.010869565217391304,
+    "j_finger_right": 0.021739130434782608
+  },
+  "seed": 23,
+  "wall_clock_s": 0.02922419499998341,
+  "trace_uri": null
+}
