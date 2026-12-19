@@ -256,7 +256,23 @@ class ScaffoldLoopConfig:
     a new heuristic) shown in `_REVISION_PROMPT` every revision after the first. `False` (the
     default) leaves `_REVISION_PROMPT`'s formatted text byte-for-byte identical to every existing
     call site; adds zero model calls either way (fattens the existing single revision call's
-    prompt, per C6, rather than adding a new one)."""
+    prompt, per C6, rather than adding a new one).
+
+    `stagnation_feedback` is new (increment 2026-12-18): a different, independently-flagged
+    mechanism from `stagnation_escalation` above, which never forces a different model tier.
+    `scaffolds[-2]`/`scaffolds[-1]` are always the current scaffold's parent/self by the time
+    `run_scaffold_loop` is about to build the *next* revision's prompt (`scaffolds.append(candidate);
+    current = candidate` runs every iteration and `current` is never reassigned any other way), so
+    `structural_diff(scaffolds[-2], scaffolds[-1])` -- zero new state, zero new model call -- is
+    "how different was the scaffold I am about to revise from its own parent," computed the same
+    way `_uncovered_entities` already is: unconditionally, cheap, rendered into `_REVISION_PROMPT`
+    only when the flag is set. Shares `stagnation_tau` with `stagnation_escalation` (one tau, read
+    from `tau.py`'s derivation or a run log, never a second hand-typed literal); the eager
+    validation below widens to require it whenever *either* flag is set. `False` (the default)
+    leaves `_REVISION_PROMPT`'s formatted text byte-for-byte identical to every existing call site;
+    adds zero model calls either way. Composable with `stagnation_escalation`: a run can set
+    either, both, or neither, and this does not change `stagnation_escalation`'s own behavior at
+    all."""
 
     max_revisions: int = 8
     episodes_per_batch: int = 64
@@ -271,6 +287,7 @@ class ScaffoldLoopConfig:
     stagnation_escalation: bool = False
     stagnation_tau: float | None = None
     show_uncovered_entities: bool = False
+    stagnation_feedback: bool = False
 
 
 @dataclass(frozen=True)
@@ -368,7 +385,7 @@ being asked to revise it:
 - contact_events: {contact_events}
 - joint_saturation (fraction of steps each limited joint spent at its limit): {joint_saturation}
 - success_rate (context only -- do not revise from this number alone; the histogram above is why
-  it is what it is): {success_rate}{uncovered_entities_line}
+  it is what it is): {success_rate}{uncovered_entities_line}{stagnation_feedback_line}
 
 Return ONE JSON object, no prose, no code fences, with exactly these keys:
 - "diagnosis": one or two sentences on what the evidence above indicates is going wrong or right.
@@ -620,13 +637,13 @@ def run_scaffold_loop(
     """contracts/loop-contract.md `ScaffoldLoopRunner.__call__`. See the module docstring for
     where each hard constraint (C1-C6) is enforced."""
 
-    if config.stagnation_escalation and config.stagnation_tau is None:
+    if (config.stagnation_escalation or config.stagnation_feedback) and config.stagnation_tau is None:
         raise ValueError(
-            "stagnation_tau must be set when stagnation_escalation=True (increment 2026-12-14) -- "
-            "tau must come from tau.py's derivation or a run log that already recorded a derived "
-            "value, never a second hand-typed literal beside eval-contract.md's. Failing fast, "
-            "before any model call, rather than silently defaulting to a number that would "
-            "disable the check while the flag reads as enabled."
+            "stagnation_tau must be set when stagnation_escalation=True or stagnation_feedback=True "
+            "(increments 2026-12-14/2026-12-18) -- tau must come from tau.py's derivation or a run "
+            "log that already recorded a derived value, never a second hand-typed literal beside "
+            "eval-contract.md's. Failing fast, before any model call, rather than silently "
+            "defaulting to a number that would disable the check while a flag reads as enabled."
         )
 
     schema_path = Path(schema_path)
@@ -689,6 +706,27 @@ def run_scaffold_loop(
                 if config.show_uncovered_entities
                 else ""
             )
+            # Increment 2026-12-18: `current` is always `scaffolds[-1]` at loop-top (set via
+            # `current = candidate` every iteration, never reassigned any other way), so this is
+            # "how different was the scaffold I am about to revise from its own parent" -- zero
+            # new state, zero new model call, computed the same way as `uncovered` above.
+            own_diff = structural_diff(scaffolds[-2], scaffolds[-1]) if len(scaffolds) >= 2 else None
+            stagnation_feedback_line = (
+                "\n- stagnation_notice: your last edit changed this scaffold from its own parent "
+                f"by D={own_diff:.4f} under the same structural-diff metric G2/G3 are graded with "
+                f"(tau={config.stagnation_tau:.4f} is the threshold the gates use to call a change "
+                "real). "
+                + (
+                    "This is BELOW tau -- the last edit did not register as a real structural "
+                    "change. Make a larger change this revision: a different reward term, a "
+                    "different termination cause, a removed or added curriculum stage -- not a "
+                    "weight or wording tweak."
+                    if own_diff < config.stagnation_tau
+                    else "This is above tau -- the last edit registered as a real structural change."
+                )
+                if config.stagnation_feedback and own_diff is not None
+                else ""
+            )
             prompt = _REVISION_PROMPT.format(
                 entity_table=entity_table_text,
                 task=task_text,
@@ -702,6 +740,7 @@ def run_scaffold_loop(
                 joint_saturation=json.dumps({k: round(v, 3) for k, v in batch.joint_saturation.items()}),
                 success_rate=round(batch.success_rate, 3),
                 uncovered_entities_line=uncovered_entities_line,
+                stagnation_feedback_line=stagnation_feedback_line,
             )
 
         try:

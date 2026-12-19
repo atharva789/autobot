@@ -966,3 +966,176 @@ def test_show_uncovered_entities_adds_zero_model_calls() -> None:
 
     shown, hidden = run(True), run(False)
     assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Increment 2026-12-18 -- stagnation self-diff feedback.
+# ---------------------------------------------------------------------------------------------
+
+_TAU = 0.0278  # the committed, derived tau (.runs/loop_research/2026-08-06T.../run.json)
+
+
+def _revision_reply_json_with_different_names() -> dict:
+    """Same symbols/weights/expressions as `_revision_reply_json`, different (still valid,
+    closed-vocabulary) role tokens. Changes `term_names()` and leaves no common names for
+    `normalized_weight_distance` to compare -- D(this, `_revision_reply_json()`) = 0.40*1.0 +
+    0.15*1.0 = 0.55, comfortably above `_TAU`, with `symbol_set`/`termination_causes` unchanged
+    (0 contribution from either) so the fixture is unambiguous about which components moved."""
+
+    reply = _revision_reply_json()
+    reply["reward_terms"][0]["name"] = "effort__payload_center"
+    reply["reward_terms"][1]["name"] = "safety__s_touch_left"
+    return reply
+
+
+def test_stagnation_feedback_requires_a_tau_before_any_call() -> None:
+    """Mirrors `stagnation_escalation`'s own proof: `stagnation_tau=None` with the flag on must
+    fail fast, before any model call."""
+
+    config = ScaffoldLoopConfig(stagnation_feedback=True, stagnation_tau=None)
+    with patch.object(scaffold_loop, "_invoke", side_effect=AssertionError("must not be called")):
+        with pytest.raises(ValueError, match="stagnation_tau"):
+            run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+
+def test_stagnation_feedback_false_preserves_existing_behavior() -> None:
+    """Mirrors `show_uncovered_entities`'/`stagnation_escalation`'s own proof pattern: at the
+    default (`False`), today's change must be byte-for-byte inert, including the exact prompt text
+    sent to the model, even once a second revision makes `own_diff` computable."""
+
+    captured_prompts: list[str] = []
+
+    def run(config: ScaffoldLoopConfig) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+
+        def fake_invoke(provider_model: str, prompt: str) -> str:
+            captured_prompts.append(prompt)
+            return json.dumps(calls.pop(0))
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=fake_invoke):
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    default_result = run(ScaffoldLoopConfig(max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0))
+    default_prompts = list(captured_prompts)
+    captured_prompts.clear()
+    explicit_false_result = run(
+        ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0, stagnation_feedback=False
+        )
+    )
+
+    assert default_result.status == explicit_false_result.status == "completed"
+    assert default_result.cost["calls_by_tier"] == explicit_false_result.cost["calls_by_tier"]
+    assert default_prompts == captured_prompts
+    assert all("stagnation_notice" not in p for p in default_prompts)
+
+
+def test_stagnation_feedback_absent_until_a_second_revision_is_possible() -> None:
+    """`own_diff` needs `scaffolds[-2]`/`scaffolds[-1]`, i.e. at least one prior revision with a
+    parent of its own -- the first revision's prompt (built from only `scaffolds[0]`) must not
+    carry the notice even with the flag on; the second revision's prompt must."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+
+    def fake_invoke(provider_model: str, prompt: str) -> str:
+        captured_prompts.append(prompt)
+        return json.dumps(calls.pop(0))
+
+    config = ScaffoldLoopConfig(
+        max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+        stagnation_feedback=True, stagnation_tau=_TAU,
+    )
+    with patch.object(scaffold_loop, "_invoke", side_effect=fake_invoke):
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    initial_prompt, first_revision_prompt, second_revision_prompt = captured_prompts
+    assert "stagnation_notice" not in initial_prompt
+    assert "stagnation_notice" not in first_revision_prompt
+    assert "stagnation_notice" in second_revision_prompt
+
+
+def test_stagnation_feedback_reports_below_tau_when_the_prior_edit_was_stagnant() -> None:
+    """The stubbed revision-1 reply is structurally identical to the initial scaffold (D=0.0,
+    below any positive tau) -- revision 2's prompt must report that and ask for a larger change,
+    not claim the edit registered."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]):
+        config = ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+            stagnation_feedback=True, stagnation_tau=_TAU,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    second_revision_prompt = captured_prompts[2]
+    assert f"D=0.0000" in second_revision_prompt
+    assert "BELOW tau" in second_revision_prompt
+    assert "Make a larger change" in second_revision_prompt
+
+
+def test_stagnation_feedback_reports_above_tau_when_the_prior_edit_was_real() -> None:
+    """The stubbed revision-1 reply changes reward-term names relative to the initial scaffold
+    (D=0.55, per `_revision_reply_json_with_different_names`'s own docstring, well above `_TAU`)
+    -- revision 2's prompt must report that the edit registered, not ask for a bigger one."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json_with_different_names(), _revision_reply_json()]
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]):
+        config = ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+            stagnation_feedback=True, stagnation_tau=_TAU,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    second_revision_prompt = captured_prompts[2]
+    assert "D=0.5500" in second_revision_prompt
+    assert "This is above tau -- the last edit registered as a real structural change." in second_revision_prompt
+    assert "Make a larger change" not in second_revision_prompt
+
+
+def test_stagnation_feedback_adds_zero_model_calls() -> None:
+    """Same call count as the matched `False` run, mirroring `show_uncovered_entities`'s own
+    2026-12-16 proof -- this mechanism fattens the existing revision prompt, it never adds a call."""
+
+    def run(feedback: bool) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))):
+            config = ScaffoldLoopConfig(
+                max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+                stagnation_feedback=feedback,
+                stagnation_tau=_TAU if feedback else None,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    shown, hidden = run(True), run(False)
+    assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]
+
+
+def test_stagnation_feedback_composable_with_stagnation_escalation() -> None:
+    """Increment 2026-12-18 §2: 'a run can set either, both, or neither' -- setting both must not
+    raise and must not change `stagnation_escalation`'s own call-count behavior. The stubbed
+    revision-1 reply is stagnant (D=0.0 < tau), so with both flags on, `stagnation_escalation`
+    still forces exactly one frontier regeneration for it -- identical to `stagnation_escalation`
+    alone, per `test_stagnation_escalation_fires_on_a_candidate_identical_to_its_parent`."""
+
+    def run(*, feedback: bool) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))):
+            config = ScaffoldLoopConfig(
+                max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0,
+                stagnation_escalation=True, stagnation_tau=_TAU, stagnation_feedback=feedback,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    escalation_only, both = run(feedback=False), run(feedback=True)
+    assert escalation_only.cost["calls_by_tier"] == both.cost["calls_by_tier"]
+    assert escalation_only.cost["stagnation_fired_at_revisions"] == both.cost["stagnation_fired_at_revisions"]
