@@ -53,60 +53,51 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-19** · build order: still 7/8 · implementation + execution day — stagnation self-diff
-feedback (`stagnation_feedback`): outcome `confirms_if`
+**2026-12-20** · build order: still 7/8 · research day — proposed component-targeted stagnation
+feedback (not yet implemented)
 
-Step 0 first: `get_trigger` on `trig_012k5hZBEfTpeyTjTaJ2aGcb` — stored prompt still
-`daily-loop-research.v1.md` verbatim, `updated_at` still `2026-10-27T19:09:52Z` (**53 days**
-unchanged, same unresolved fact this journal has carried since that date, not re-flagged as new).
-`git fetch origin routine/experiments` + `gh api repos/.../pulls/6` before reading the build order
-against anything: PR #6 open, draft, `mergeable_state: clean`, **151 commits ahead of `master`,
-84 comments, 0 reviews, 139 days open**. Checked out `routine/experiments` directly (v2's step 0);
-no duplicate build attempted this firing.
+This firing's own v1/v2 near-miss, the same recurring shape this journal has logged many times
+before: read the build order against a bare `master` checkout first, concluded step 1
+(compiler-to-MuJoCo) was next, and wrote a full duplicate (`expr.py`/`resolvers.py`/`compiler.py`/
+`rollout.py`, a frozen hand-written `dev-a` baseline, 9 new tests) — installed `mujoco` fresh and
+ran it for real (15/15 passing, including a genuine 16-episode/3200-step rollout: G1 passed 1.0,
+`success_rate 0.0`, `termination_histogram {"drop": 16}`) before `git fetch origin
+routine/experiments` + `gh api repos/.../pulls/6` surfaced this branch **153 commits ahead of
+`master`**, PR #6 open (draft, `mergeable_state: clean`, 85 comments, 0 reviews, **140 days open**)
+already carrying steps 1–7. Discarded the entire duplicate before any `git add`, zero repo-state
+cost. `get_trigger` confirms the root cause is unchanged: stored prompt still
+`daily-loop-research.v1.md` verbatim, `updated_at` still `2026-10-27T19:09:52Z` (**54 days**
+unchanged).
 
 Build order (`plan.md` §7) confirmed still 7/8; step 8 still externally blocked on
-`evals/policy_synthesis/holdout/`. Every `experiments/queue/*.yaml` file was already
-`status: executed` **except** `2026-12-18.yaml` — 2026-12-18's own increment
-([`increments/2026-12-18-stagnation-self-diff-feedback.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-18-stagnation-self-diff-feedback.md),
-queued but not yet built) was the one unexecuted item, so today implements it in code and runs its
-pre-registered recheck, per this chain's propose-then-execute convention.
+`evals/policy_synthesis/holdout/` (not read this firing). Every `experiments/queue/*.yaml` through
+`2026-12-18.yaml` was already `status: executed` — nothing queued, so today proposes rather than
+executes.
 
-**Implemented exactly as scoped:** `ScaffoldLoopConfig.stagnation_feedback: bool = False` (opt-in,
-inert at the default), one conditional `stagnation_notice` evidence line added to
-`_REVISION_PROMPT` reporting `structural_diff(scaffolds[-2], scaffolds[-1])` against τ, the eager
-validation widened to require τ whenever *either* `stagnation_escalation` or `stagnation_feedback`
-is set. Zero new model calls under any configuration; byte-identical prompt verified at the
-`False` default. 7 new tests in `tests/test_loop_research_step7.py`; full `loop_research` suite
-**140/140 passing** (up from 133 on 2026-12-17).
+Proposed
+[`increments/2026-12-20-component-targeted-stagnation-feedback.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-20-component-targeted-stagnation-feedback.md):
+closes the cheat-resistance gap 2026-12-18's own increment flagged on itself (§6, scored 3/5) —
+`stagnation_feedback`'s notice names only the aggregate `D`, not which of the four weighted
+components (`term_names` 0.40, `symbol_set` 0.25, `termination_causes` 0.20, `weight_distance`
+0.15) actually moved, leaving room for a cosmetically-larger edit that clears the notice without
+touching `symbol_set`/`termination_causes` — the two components that reflect real schema-grounded
+content. New opt-in `ScaffoldLoopConfig.stagnation_component_feedback: bool = False`, requiring
+`stagnation_feedback=True`; when both are set and a revision's own diff falls below τ, the notice
+gains one more sentence naming the four-component breakdown (via `structural_diff.py`'s own
+already-public functions — no new metric) and which component(s), if any, did not move at all.
+Zero new model calls. Scored against `contracts/eval-contract.md`'s rubric: **5/5 falsifiability,
+grounding, scope, cost awareness; 4/5 cheat resistance** (honest residual risk named in the
+increment's §5: moving `symbol_set` is necessary for this mechanism's own confirmation but not
+proof the new reference is task-meaningful — G1 only requires it to be schema-real). All ≥ 3 —
+queued as
+[`experiments/queue/2026-12-20.yaml`](experiments/queue/2026-12-20.yaml), not discarded.
 
-**Executed** via
-[`increment_2026_12_18_recheck.py`](packages/research/loop_research/increment_2026_12_18_recheck.py):
-two matched live `claude-code/haiku` arms against `dev-a` (`max_revisions=3,
-episodes_per_batch=4, step_budget=60, seed=23`), differing only in `stagnation_feedback`, τ=0.0278
-read from the same committed calibration run 2026-12-14's recheck used. Committed result:
-[`2026-12-19T14-20-04Z_increment-2026-12-18-recheck_9b5f15/run.json`](.runs/loop_research/2026-12-19T14-20-04Z_increment-2026-12-18-recheck_9b5f15/run.json).
-Feedback arm's `consecutive_structural_diffs`: `[0.1679, 0.0, 0.1875]`; matched (no-feedback) arm's:
-`[0.0364, 0.1041, 0.0]`. One stagnant position found (`diffs[1]=0.0 < τ`); the cited next-revision
-diff `diffs[2]=0.1875` cleared τ while the matched arm's same-position diff (`0.0`) did not.
-Four-component breakdown of that pair — the check §6 of the increment flagged as necessary before
-trusting an aggregate-`D` pass — `term_names=0.25, symbol_set=0.35, termination_causes=0.0,
-normalized_weight_distance=0.0`: the increase was led by `symbol_set` (0.25 weight), **not** by the
-two cheapest-to-move components the increment's own cheat-resistance caveat (scored 3/5) worried
-about. G1 on the feedback arm's final scaffold: passed, `score=1.0`.
-
-**Outcome: `confirms_if`**, on one observation. Honest caveats, stated in full in the increment's
-§7 and not repeated here: `n=1` stagnant position, one seed, one schema; the two arms are
-independent live-model trajectories from revision 1 onward (each arm's own call), so this compares
-each arm's own subsequent diff to its own prior event, not two arms converging on an identical
-counterfactual; the matched arm's diff at the cited position happened to be exactly `0.0`, the
-lowest possible value; and this result does **not** retroactively change 2026-12-14's separate,
-already-committed `refutes_if` finding on `stagnation_escalation` — the two mechanisms are
-independent and this increment never touches that one's code or conclusion.
-
-No gate threshold, τ, or rubric criterion edited — `structural_diff.py`/`tau.py`/`g1.py` are
-read-only this firing; τ=0.0278 is read from the committed 2026-08-06 calibration run, never a
-second hand-typed literal. No `holdout-*` path read or modified. `.runs/` history appended only
-(today's run directory is new, nothing prior altered). No Compose service added.
+No code changed on `routine/experiments` (research day); no gate threshold, τ, or rubric criterion
+touched — `structural_diff.py`/`tau.py`/`g1.py` read-only. No `holdout-*` path read. `.runs/`
+history untouched (no run executed today). No Compose service added. No push notification sent:
+a separate, active, self-rescheduling PR-#6 check-in watcher already covers this exact
+backlog/staleness state and has escalated it via push notification many times before — sending
+another from this session would duplicate, not inform.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
