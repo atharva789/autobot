@@ -1,0 +1,197 @@
+{
+  "scaffold_id": "sc_2dc0cdc96287",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload",
+      "weight": 2.0,
+      "expression": "clamp(body.payload.pos.z, 0.0, site.shelf_target.pos.z)",
+      "symbols": [
+        "body.payload.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Unchanged. Rewards payload height up to the shelf height, saturating at the target."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 1.0,
+      "expression": "0.0 - ((site.grip_center.pos.x - site.payload_center.pos.x) * (site.grip_center.pos.x - site.payload_center.pos.x) + (site.grip_center.pos.y - site.payload_center.pos.y) * (site.grip_center.pos.y - site.payload_center.pos.y) + (site.grip_center.pos.z - site.payload_center.pos.z) * (site.grip_center.pos.z - site.payload_center.pos.z))",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "New. contact_events shows only payload_box_table, so the gripper never reached the payload. This squared 3D distance between grip_center and payload_center gives a reaching gradient toward a grasp, avoiding sqrt."
+    },
+    {
+      "name": "alignment__payload_center",
+      "weight": 0.2,
+      "expression": "0.0 - ((site.payload_center.pos.x - site.shelf_target.pos.x) * (site.payload_center.pos.x - site.shelf_target.pos.x) + (site.payload_center.pos.y - site.shelf_target.pos.y) * (site.payload_center.pos.y - site.shelf_target.pos.y))",
+      "symbols": [
+        "site.payload_center.pos.x",
+        "site.shelf_target.pos.x",
+        "site.payload_center.pos.y",
+        "site.shelf_target.pos.y"
+      ],
+      "rationale": "Weight lowered from 0.5 to 0.2. This is a constant negative term before any grasp, and large negative reward favors ending episodes early (3 of 4 ended on the wrist limit). The reach term should dominate until the payload is held."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.5,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Unchanged. Left-finger touch is still the grasp signal, and the new reach term should now lead the gripper to the payload."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": 0.01,
+      "expression": "0.0 - (abs(actuator.m_elbow.force) + abs(actuator.m_base_yaw.force) + abs(actuator.m_finger_left.force) + abs(actuator.m_finger_right.force) + abs(actuator.m_shoulder.force) + abs(actuator.m_wrist.force))",
+      "symbols": [
+        "actuator.m_elbow.force",
+        "actuator.m_base_yaw.force",
+        "actuator.m_finger_left.force",
+        "actuator.m_finger_right.force",
+        "actuator.m_shoulder.force",
+        "actuator.m_wrist.force"
+      ],
+      "rationale": "Unchanged. Small penalty on total actuator force across all six actuators."
+    },
+    {
+      "name": "stability__j_payload_free",
+      "weight": 0.05,
+      "expression": "0.0 - abs(joint.j_payload_free.qvel)",
+      "symbols": [
+        "joint.j_payload_free.qvel"
+      ],
+      "rationale": "Unchanged. Penalizes payload velocity so it is carried steadily."
+    },
+    {
+      "name": "smoothness__j_elbow",
+      "weight": 0.02,
+      "expression": "0.0 - abs(joint.j_elbow.qvel)",
+      "symbols": [
+        "joint.j_elbow.qvel"
+      ],
+      "rationale": "Unchanged. Discourages jerky elbow motion."
+    },
+    {
+      "name": "safety__j_wrist",
+      "weight": 5.0,
+      "expression": "0.0 - max(0.0, abs(joint.j_wrist.qpos) - 0.8)",
+      "symbols": [
+        "joint.j_wrist.qpos"
+      ],
+      "rationale": "Soft-limit onset moved from 1.2 to 0.8 rad so the penalty acts well before the 1.5 rad termination that ended 3 of 4 episodes. j_wrist saturation was 0.0, so the wrist hits the 1.5 rad termination rather than its mechanical limit. Weight kept at 5.0."
+    },
+    {
+      "name": "bonus__shelf_target",
+      "weight": 10.0,
+      "expression": "max(0.0, 1.0 - abs(site.shelf_target.pos.z - body.payload.pos.z) / 0.03)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "rationale": "Unchanged. Main success bonus within 3 cm of the shelf height."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "abs(site.shelf_target.pos.z - body.payload.pos.z) < 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "cause_label": "success_at_shelf_height"
+    },
+    {
+      "name": "dropped_payload",
+      "predicate": "body.payload.pos.z < 0.01",
+      "symbols": [
+        "body.payload.pos.z"
+      ],
+      "cause_label": "payload_dropped_to_floor"
+    },
+    {
+      "name": "wrist_limit_j_wrist",
+      "predicate": "abs(joint.j_wrist.qpos) > 1.5",
+      "symbols": [
+        "joint.j_wrist.qpos"
+      ],
+      "cause_label": "wrist_hard_limit_exceeded"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 1,
+      "parameter": "shelf_target_height_m",
+      "range": [
+        0.35,
+        0.35
+      ],
+      "advance_when": "Success rate at or above 0.8 over the last 200 episodes at this fixed shelf height"
+    },
+    {
+      "stage": 2,
+      "parameter": "shelf_target_height_m",
+      "range": [
+        0.35,
+        0.55
+      ],
+      "advance_when": "Success rate at or above 0.8 over the last 200 episodes across randomly sampled shelf heights in this range"
+    },
+    {
+      "stage": 3,
+      "parameter": "payload_mass_kg",
+      "range": [
+        0.2,
+        1.0
+      ],
+      "advance_when": "Success rate at or above 0.8 over the last 200 episodes with payload mass sampled across the full range"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass_kg",
+      "range": [
+        0.2,
+        1.0
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_start_offset_m",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_target_height_m",
+      "range": [
+        0.35,
+        0.55
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/sonnet",
+    "model_tier": "frontier",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_ffd84cdbb3b8",
+  "motivating_batch_id": "rb_488ba2677cae"
+}

@@ -48,7 +48,14 @@ from packages.research.loop_research.entity_table import EntityTable, load_model
 from packages.research.loop_research.expr import ExpressionError
 from packages.research.loop_research.mujoco_compiler import CompilationError, compile_scaffold
 from packages.research.loop_research.rollout import Policy, run_batch, sample_constants
-from packages.research.loop_research.structural_diff import structural_diff
+from packages.research.loop_research.structural_diff import (
+    jaccard_distance,
+    normalized_weight_distance,
+    structural_diff,
+    symbol_set,
+    term_names,
+    termination_causes,
+)
 from packages.research.loop_research.symbols import SymbolSyntaxError, parse_symbol
 
 
@@ -272,7 +279,19 @@ class ScaffoldLoopConfig:
     leaves `_REVISION_PROMPT`'s formatted text byte-for-byte identical to every existing call site;
     adds zero model calls either way. Composable with `stagnation_escalation`: a run can set
     either, both, or neither, and this does not change `stagnation_escalation`'s own behavior at
-    all."""
+    all.
+
+    `stagnation_component_feedback` is new (increment 2026-12-20): extends `stagnation_feedback`
+    rather than acting as an independent third mechanism -- the eager validation below raises if
+    this is `True` while `stagnation_feedback` is `False`, since this flag has nothing to attach to
+    otherwise. When both are `True` and the same `own_diff` that drives `stagnation_feedback_line`
+    falls below `stagnation_tau`, the prompt gains one further sentence naming the four weighted
+    components (`term_names`/`symbol_set`/`termination_causes`/`weight_distance`, via
+    `structural_diff.py`'s own already-public component functions -- no new metric) and which, if
+    any, moved not at all, rather than leaving the model to infer what "a larger change" means.
+    `False` (the default) leaves `_REVISION_PROMPT`'s formatted text byte-for-byte identical to
+    every existing call site; adds zero model calls either way (same C6 pattern as every flag
+    above)."""
 
     max_revisions: int = 8
     episodes_per_batch: int = 64
@@ -288,6 +307,7 @@ class ScaffoldLoopConfig:
     stagnation_tau: float | None = None
     show_uncovered_entities: bool = False
     stagnation_feedback: bool = False
+    stagnation_component_feedback: bool = False
 
 
 @dataclass(frozen=True)
@@ -385,7 +405,7 @@ being asked to revise it:
 - contact_events: {contact_events}
 - joint_saturation (fraction of steps each limited joint spent at its limit): {joint_saturation}
 - success_rate (context only -- do not revise from this number alone; the histogram above is why
-  it is what it is): {success_rate}{uncovered_entities_line}{stagnation_feedback_line}
+  it is what it is): {success_rate}{uncovered_entities_line}{stagnation_feedback_line}{component_feedback_line}
 
 Return ONE JSON object, no prose, no code fences, with exactly these keys:
 - "diagnosis": one or two sentences on what the evidence above indicates is going wrong or right.
@@ -646,6 +666,14 @@ def run_scaffold_loop(
             "defaulting to a number that would disable the check while a flag reads as enabled."
         )
 
+    if config.stagnation_component_feedback and not config.stagnation_feedback:
+        raise ValueError(
+            "stagnation_component_feedback=True has nothing to attach to when stagnation_feedback "
+            "is False (increment 2026-12-20): it extends the existing stagnation_feedback_line "
+            "rather than acting as an independent third mechanism. Failing fast on the nonsensical "
+            "combination rather than letting it render as a silent no-op."
+        )
+
     schema_path = Path(schema_path)
     schema_digest = "sha256:" + hashlib.sha256(schema_path.read_bytes()).hexdigest()
     model, entities = load_model_and_entities(schema_path)
@@ -727,6 +755,38 @@ def run_scaffold_loop(
                 if config.stagnation_feedback and own_diff is not None
                 else ""
             )
+            # Increment 2026-12-20: extends stagnation_feedback_line's own "below tau" branch with
+            # the four-component breakdown of the exact same scaffolds[-2]/scaffolds[-1] pair --
+            # zero new state, zero new model call, computed via structural_diff.py's own existing
+            # public component functions (no new metric).
+            component_feedback_line = ""
+            if (
+                config.stagnation_component_feedback
+                and own_diff is not None
+                and own_diff < config.stagnation_tau
+            ):
+                parent, child = scaffolds[-2], scaffolds[-1]
+                components = {
+                    "term_names": jaccard_distance(term_names(parent), term_names(child)),
+                    "symbol_set": jaccard_distance(symbol_set(parent), symbol_set(child)),
+                    "termination_causes": jaccard_distance(
+                        termination_causes(parent), termination_causes(child)
+                    ),
+                    "weight_distance": normalized_weight_distance(parent, child),
+                }
+                flat = [name for name, value in components.items() if value == 0.0]
+                component_feedback_line = (
+                    " Component breakdown of that D: "
+                    f"{json.dumps({k: round(v, 4) for k, v in components.items()})}. "
+                    + (
+                        f"{' and '.join(flat)} did not move at all -- a weight nudge or a renamed "
+                        "term is not enough; change which schema entities or termination causes "
+                        "this scaffold references."
+                        if flat
+                        else "Every component moved at least slightly, but not enough in "
+                        "aggregate to clear tau."
+                    )
+                )
             prompt = _REVISION_PROMPT.format(
                 entity_table=entity_table_text,
                 task=task_text,
@@ -741,6 +801,7 @@ def run_scaffold_loop(
                 success_rate=round(batch.success_rate, 3),
                 uncovered_entities_line=uncovered_entities_line,
                 stagnation_feedback_line=stagnation_feedback_line,
+                component_feedback_line=component_feedback_line,
             )
 
         try:

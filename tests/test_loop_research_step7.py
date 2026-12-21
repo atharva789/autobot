@@ -975,6 +975,20 @@ def test_show_uncovered_entities_adds_zero_model_calls() -> None:
 _TAU = 0.0278  # the committed, derived tau (.runs/loop_research/2026-08-06T.../run.json)
 
 
+def _revision_reply_json_with_tiny_weight_nudge() -> dict:
+    """Same reward terms, symbols, and terminations as `_revision_reply_json` (so `term_names`,
+    `symbol_set`, and `termination_causes` all stay at jaccard distance 0.0) -- only the first
+    term's weight moves from 0.5 to 0.51. `normalized_weight_distance` = 0.01 / 2 = 0.005 (two
+    common term names), so D(this, `_revision_reply_json()`) = 0.15 * 0.005 = 0.00075, comfortably
+    below `_TAU` -- a stagnant edit where exactly one component (`weight_distance`) moved at all,
+    the partial-flat case the 2026-12-20 component breakdown must distinguish from the
+    everything-flat case."""
+
+    reply = _revision_reply_json()
+    reply["reward_terms"][0]["weight"] = 0.51
+    return reply
+
+
 def _revision_reply_json_with_different_names() -> dict:
     """Same symbols/weights/expressions as `_revision_reply_json`, different (still valid,
     closed-vocabulary) role tokens. Changes `term_names()` and leaves no common names for
@@ -1139,3 +1153,147 @@ def test_stagnation_feedback_composable_with_stagnation_escalation() -> None:
     escalation_only, both = run(feedback=False), run(feedback=True)
     assert escalation_only.cost["calls_by_tier"] == both.cost["calls_by_tier"]
     assert escalation_only.cost["stagnation_fired_at_revisions"] == both.cost["stagnation_fired_at_revisions"]
+
+
+# ---------------------------------------------------------------------------------------------
+# Increment 2026-12-20 -- component-targeted stagnation feedback.
+# ---------------------------------------------------------------------------------------------
+
+
+def test_stagnation_component_feedback_requires_stagnation_feedback() -> None:
+    """Increment 2026-12-20 §2: this flag has nothing to attach to when `stagnation_feedback` is
+    `False` -- must fail fast, before any model call, same pattern as the `stagnation_tau` check."""
+
+    config = ScaffoldLoopConfig(
+        stagnation_component_feedback=True, stagnation_feedback=False, stagnation_tau=_TAU,
+    )
+    with patch.object(scaffold_loop, "_invoke", side_effect=AssertionError("must not be called")):
+        with pytest.raises(ValueError, match="stagnation_component_feedback"):
+            run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+
+def test_stagnation_component_feedback_false_preserves_existing_behavior() -> None:
+    """At the default (`False`), today's change must be byte-for-byte inert relative to
+    `stagnation_feedback` alone, including the exact prompt text, even with a stagnant revision
+    that would otherwise trigger the new component breakdown."""
+
+    captured_prompts: list[str] = []
+
+    def run(component_feedback: bool) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+
+        def fake_invoke(provider_model: str, prompt: str) -> str:
+            captured_prompts.append(prompt)
+            return json.dumps(calls.pop(0))
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=fake_invoke):
+            config = ScaffoldLoopConfig(
+                max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+                stagnation_feedback=True, stagnation_tau=_TAU,
+                stagnation_component_feedback=component_feedback,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    default_result = run(False)
+    default_prompts = list(captured_prompts)
+    captured_prompts.clear()
+    enabled_result = run(True)
+
+    assert default_result.status == enabled_result.status == "completed"
+    assert default_result.cost["calls_by_tier"] == enabled_result.cost["calls_by_tier"]
+    assert all("Component breakdown of that D" not in p for p in default_prompts)
+    assert any("Component breakdown of that D" in p for p in captured_prompts)
+
+
+def test_stagnation_component_feedback_lists_every_component_when_all_are_flat() -> None:
+    """The stubbed revision-1 reply is structurally identical to the initial scaffold (D=0.0), so
+    all four components are at jaccard/weight distance 0.0 -- the breakdown must name all four as
+    not having moved, not just the aggregate."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]):
+        config = ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+            stagnation_feedback=True, stagnation_tau=_TAU, stagnation_component_feedback=True,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    second_revision_prompt = captured_prompts[2]
+    assert "Component breakdown of that D" in second_revision_prompt
+    assert '"term_names": 0.0' in second_revision_prompt
+    assert '"symbol_set": 0.0' in second_revision_prompt
+    assert '"termination_causes": 0.0' in second_revision_prompt
+    assert '"weight_distance": 0.0' in second_revision_prompt
+    assert "term_names and symbol_set and termination_causes and weight_distance did not move at all" in second_revision_prompt
+
+
+def test_stagnation_component_feedback_names_only_the_truly_flat_components() -> None:
+    """The stubbed revision-1 reply moves only `weight_distance` (a tiny weight nudge, still below
+    tau in aggregate) -- the breakdown must name `term_names`/`symbol_set`/`termination_causes` as
+    flat and must NOT include `weight_distance` in that list, proving the mechanism distinguishes
+    which components moved rather than reporting all-or-nothing."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json_with_tiny_weight_nudge(), _revision_reply_json()]
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]):
+        config = ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+            stagnation_feedback=True, stagnation_tau=_TAU, stagnation_component_feedback=True,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    second_revision_prompt = captured_prompts[2]
+    assert "BELOW tau" in second_revision_prompt  # sanity: this fixture is still a stagnant edit
+    assert "Component breakdown of that D" in second_revision_prompt
+    assert '"term_names": 0.0' in second_revision_prompt
+    assert '"symbol_set": 0.0' in second_revision_prompt
+    assert '"termination_causes": 0.0' in second_revision_prompt
+    assert '"weight_distance": 0.005' in second_revision_prompt
+    assert "term_names and symbol_set and termination_causes did not move at all" in second_revision_prompt
+    assert "weight_distance did not move" not in second_revision_prompt
+
+
+def test_stagnation_component_feedback_absent_when_the_prior_edit_was_above_tau() -> None:
+    """The breakdown is only actionable in the below-tau branch (the above-tau branch already says
+    the edit worked) -- a real, non-stagnant edit must not render it even with both flags on."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json_with_different_names(), _revision_reply_json()]
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]):
+        config = ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+            stagnation_feedback=True, stagnation_tau=_TAU, stagnation_component_feedback=True,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    second_revision_prompt = captured_prompts[2]
+    assert "This is above tau" in second_revision_prompt
+    assert "Component breakdown of that D" not in second_revision_prompt
+
+
+def test_stagnation_component_feedback_adds_zero_model_calls() -> None:
+    """Mirrors `stagnation_feedback`'s own 2026-12-18 proof: fattens the existing revision prompt,
+    never adds a call."""
+
+    def run(component_feedback: bool) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))):
+            config = ScaffoldLoopConfig(
+                max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+                stagnation_feedback=True, stagnation_tau=_TAU,
+                stagnation_component_feedback=component_feedback,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    shown, hidden = run(True), run(False)
+    assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]

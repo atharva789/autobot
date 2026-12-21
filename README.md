@@ -53,51 +53,50 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-20** · build order: still 7/8 · research day — proposed component-targeted stagnation
-feedback (not yet implemented)
+**2026-12-21** · build order: still 7/8 · implemented + executed 2026-12-20's queued increment —
+outcome **inconclusive**
 
-This firing's own v1/v2 near-miss, the same recurring shape this journal has logged many times
-before: read the build order against a bare `master` checkout first, concluded step 1
-(compiler-to-MuJoCo) was next, and wrote a full duplicate (`expr.py`/`resolvers.py`/`compiler.py`/
-`rollout.py`, a frozen hand-written `dev-a` baseline, 9 new tests) — installed `mujoco` fresh and
-ran it for real (15/15 passing, including a genuine 16-episode/3200-step rollout: G1 passed 1.0,
-`success_rate 0.0`, `termination_histogram {"drop": 16}`) before `git fetch origin
-routine/experiments` + `gh api repos/.../pulls/6` surfaced this branch **153 commits ahead of
-`master`**, PR #6 open (draft, `mergeable_state: clean`, 85 comments, 0 reviews, **140 days open**)
-already carrying steps 1–7. Discarded the entire duplicate before any `git add`, zero repo-state
-cost. `get_trigger` confirms the root cause is unchanged: stored prompt still
-`daily-loop-research.v1.md` verbatim, `updated_at` still `2026-10-27T19:09:52Z` (**54 days**
-unchanged).
+Checked `origin/routine/experiments` and PR #6 *before* deciding what to build (the v1/v2 near-miss
+this journal has logged dozens of times — avoided today): branch is this one; PR #6 is still open
+(draft, `mergeable_state: clean`, **141 days open**, created `2026-08-02`). Read `spec.md`,
+`plan.md` §7, `contracts/eval-contract.md`, the last registry rows, and
+[`increments/2026-12-20-component-targeted-stagnation-feedback.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-20-component-targeted-stagnation-feedback.md)
+before changing anything. Build order confirmed still 7/8; step 8 still externally blocked on
+`evals/policy_synthesis/holdout/` (not read this firing).
+[`experiments/queue/2026-12-20.yaml`](experiments/queue/2026-12-20.yaml) was the one unexecuted
+item — today implements and executes it, per this chain's own propose/execute convention.
 
-Build order (`plan.md` §7) confirmed still 7/8; step 8 still externally blocked on
-`evals/policy_synthesis/holdout/` (not read this firing). Every `experiments/queue/*.yaml` through
-`2026-12-18.yaml` was already `status: executed` — nothing queued, so today proposes rather than
-executes.
+Implemented `ScaffoldLoopConfig.stagnation_component_feedback` exactly per the increment's §2: a
+new opt-in field requiring `stagnation_feedback=True` (eager validation raises otherwise, before
+any model call), and — only inside the existing below-τ branch — a four-component breakdown
+(`term_names`/`symbol_set`/`termination_causes`/`weight_distance`, via `structural_diff.py`'s own
+already-public functions, no new metric) naming which component(s), if any, did not move at all.
+7 new tests added; **146/146 `loop_research` tests pass**
+(`python -m pytest tests/test_loop_research_*.py`). No gate/τ/contract file touched —
+`structural_diff.py`/`tau.py`/`g1.py` confirmed read-only via `git diff` before commit.
 
-Proposed
-[`increments/2026-12-20-component-targeted-stagnation-feedback.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-20-component-targeted-stagnation-feedback.md):
-closes the cheat-resistance gap 2026-12-18's own increment flagged on itself (§6, scored 3/5) —
-`stagnation_feedback`'s notice names only the aggregate `D`, not which of the four weighted
-components (`term_names` 0.40, `symbol_set` 0.25, `termination_causes` 0.20, `weight_distance`
-0.15) actually moved, leaving room for a cosmetically-larger edit that clears the notice without
-touching `symbol_set`/`termination_causes` — the two components that reflect real schema-grounded
-content. New opt-in `ScaffoldLoopConfig.stagnation_component_feedback: bool = False`, requiring
-`stagnation_feedback=True`; when both are set and a revision's own diff falls below τ, the notice
-gains one more sentence naming the four-component breakdown (via `structural_diff.py`'s own
-already-public functions — no new metric) and which component(s), if any, did not move at all.
-Zero new model calls. Scored against `contracts/eval-contract.md`'s rubric: **5/5 falsifiability,
-grounding, scope, cost awareness; 4/5 cheat resistance** (honest residual risk named in the
-increment's §5: moving `symbol_set` is necessary for this mechanism's own confirmation but not
-proof the new reference is task-meaningful — G1 only requires it to be schema-real). All ≥ 3 —
-queued as
-[`experiments/queue/2026-12-20.yaml`](experiments/queue/2026-12-20.yaml), not discarded.
+Executed the increment's §4 method via
+[`increment_2026_12_20_recheck.py`](packages/research/loop_research/increment_2026_12_20_recheck.py):
+a matched pair of live runs on `dev-a` (real `claude-code/haiku`+`sonnet` local-substitute
+provider), `stagnation_feedback=True` on both arms, differing only in
+`stagnation_component_feedback`, τ=0.0278 from the same committed calibration run every prior
+recheck in this chain has used. Result:
+[`.runs/loop_research/2026-12-21T14-20-00Z_increment-2026-12-20-recheck_9c9f8a/run.json`](.runs/loop_research/2026-12-21T14-20-00Z_increment-2026-12-20-recheck_9c9f8a/run.json)
+— cost to date `usd_total: 0.0` against `usd_ceiling: 5.0` (local subscription-auth provider, no
+API spend; the only cost figure that exists in a committed file). **Outcome: inconclusive** — the
+component-feedback arm's own `consecutive_structural_diffs` (`[0.0825, 0.1001, 0.0519]`) never fell
+below τ in this particular live run, so the mechanism's notice never rendered beyond the
+already-settled "above tau" branch; not a confirmation, not a refutation. `run_g1` on that arm's
+final scaffold: `passed=True, score=1.0` — no regression. Full detail, including why a different
+seed was not retried to force a result (that would be cherry-picking, against this project's own
+honesty rule), in the increment's own updated §7.
 
-No code changed on `routine/experiments` (research day); no gate threshold, τ, or rubric criterion
-touched — `structural_diff.py`/`tau.py`/`g1.py` read-only. No `holdout-*` path read. `.runs/`
-history untouched (no run executed today). No Compose service added. No push notification sent:
-a separate, active, self-rescheduling PR-#6 check-in watcher already covers this exact
-backlog/staleness state and has escalated it via push notification many times before — sending
-another from this session would duplicate, not inform.
+No `holdout-*` path read. `.runs/` history appended only (one new run directory; nothing rewritten).
+No Compose service added. `get_trigger` confirms the live trigger still bootstraps from
+`daily-loop-research.v1.md` verbatim, `updated_at` still unchanged at `2026-10-27T19:09:52Z`
+(**55 days**) — no push notification sent for this unchanged fact: a separate, active,
+self-rescheduling PR-#6 check-in watcher already covers this and has escalated it via push
+notification many times before.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed

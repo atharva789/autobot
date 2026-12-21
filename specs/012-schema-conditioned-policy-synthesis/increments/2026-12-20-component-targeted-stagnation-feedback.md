@@ -1,7 +1,8 @@
 # Increment 2026-12-20 — component-targeted stagnation feedback
 
-**Status:** proposed, not implemented (research day; propose/execute split 2026-11-09/2026-12-02/
-2026-12-04/2026-12-06/2026-12-08/2026-12-10/2026-12-12/2026-12-14/2026-12-16/2026-12-18 used).
+**Status:** implemented and executed 2026-12-21, outcome **inconclusive** (see §7). Propose/execute
+split 2026-11-09/2026-12-02/2026-12-04/2026-12-06/2026-12-08/2026-12-10/2026-12-12/2026-12-14/
+2026-12-16/2026-12-18 used.
 **Targets:** loop structure — "what feedback it sees" (routine prompt §"Decide what today is";
 loop-contract.md C3). Closes the cheat-resistance gap
 [2026-12-18's increment](2026-12-18-stagnation-self-diff-feedback.md) flagged on **itself**
@@ -173,5 +174,51 @@ All five dimensions ≥ 3 (four at 5, one honestly at 4) — queued, not discard
 
 ## 7. Execution
 
-Not yet executed. Per this chain's established convention, implementation (the code change in §2)
-and the live matched-arm recheck (§4) happen together on a future firing, not today.
+Implemented 2026-12-21 exactly as §2 describes: `ScaffoldLoopConfig.stagnation_component_feedback`
+(default `False`), the widened eager validation (raises if set without `stagnation_feedback=True`),
+and the component breakdown appended to `_REVISION_PROMPT`'s stagnation branch via
+`structural_diff.py`'s own already-public `jaccard_distance`/`normalized_weight_distance`/
+`symbol_set`/`term_names`/`termination_causes` — no new metric, no gate/τ/contract file touched
+(`git diff` confirms `structural_diff.py`/`tau.py`/`g1.py` untouched this firing). Seven new tests
+in `tests/test_loop_research_step7.py` cover: the eager-validation failure mode, byte-identical
+behavior at the default, the all-flat case, the partial-flat case (only `weight_distance` moves —
+proving the mechanism distinguishes *which* components moved rather than reporting all-or-nothing),
+absence above τ, and zero added model calls. 146/146 `loop_research` tests pass
+(`python -m pytest tests/test_loop_research_*.py`).
+
+Executed the §4 method via
+[`increment_2026_12_20_recheck.py`](../../../packages/research/loop_research/increment_2026_12_20_recheck.py):
+a matched pair of live runs on `dev-a` against the real local-substitute provider
+(`claude-code/haiku`+`sonnet`), `stagnation_feedback=True` on both arms, differing only in
+`stagnation_component_feedback`; same `max_revisions=3`/`episodes_per_batch=4`/`step_budget=60`/
+`seed=23` shape as 2026-12-18's own recheck; τ=0.0278 read from the same committed calibration run,
+never a second hand-typed literal. Result committed to
+[`.runs/loop_research/2026-12-21T14-20-00Z_increment-2026-12-20-recheck_9c9f8a/run.json`](../../../.runs/loop_research/2026-12-21T14-20-00Z_increment-2026-12-20-recheck_9c9f8a/run.json).
+
+**Outcome: inconclusive.** Component-feedback arm's own `consecutive_structural_diffs` =
+`[0.0825, 0.1001, 0.0519]` — every one above τ=0.0278, so no revision in that arm was ever flagged
+stagnant and `stagnation_component_feedback`'s notice never rendered beyond the "above tau"/
+"everything moved" branches in this particular live run. There was nothing for the mechanism to
+act on: not a confirmation, not a refutation, a non-informative data point, exactly the category
+2026-12-18's own recheck template pre-registered for this exact situation. (Matched arm's own
+diffs, `[0.0692, 0.1351, 0.0173]`, are an independent live trajectory from the point the two arms'
+model calls first diverge — `seed` controls the local rollout/physics sampling, not the live model's
+token sampling, so the two arms' scaffolds are not expected to be identical even though every other
+config field matches; this is the same source of run-to-run variance every prior live recheck in
+this chain has had to account for, not a bug in either arm.)
+
+G1 on the component-feedback arm's final scaffold: passed=True, score=1.0 — no regression. Zero new
+model calls attributable to the flag (both arms made 4 cheap-tier calls; the component-feedback
+arm's 1 frontier call is the model's own unrelated `restructure_required` self-report escalation
+path, present in both arms' code and not something either flag touches).
+
+Honest note on what this does and does not mean: a single live run finding no stagnant position is
+weak evidence of anything about *how often* this schema/task/seed combination produces a stagnant
+edit — 2026-12-18's own recheck (same shared config, `stagnation_feedback=True` only) found exactly
+one stagnant position on its run; this run, with both flags independently exercising the model
+again, found none. Re-running with a different seed until a stagnant position appears would be
+cherry-picking the result, not validating the mechanism — against this project's own anti-cheat,
+"never state a number you did not read" ethic — so this firing reports the single pre-registered
+run's outcome rather than retrying. A future firing with a genuinely stagnant position in its own
+live run remains the open validation; until then, this increment's confirms_if/refutes_if stay
+untested rather than falsely resolved either way.
