@@ -1,0 +1,146 @@
+{
+  "run_id": "2026-12-23T14-32-20Z_increment-2026-12-22-recheck_d05024",
+  "git_sha": "be9aad248c6613fdbb1410357df02d28d585c49f",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_73eb9b81e472",
+    "sc_70a40738279f",
+    "sc_1d921fb37660",
+    "sc_576cf4d56204",
+    "sc_b7021f479bb0",
+    "sc_39184041f3f6",
+    "sc_a257113e2a23",
+    "sc_66793d5c86f1"
+  ],
+  "batches": [
+    "rb_b2fbc8230ab6",
+    "rb_285ced8852dc",
+    "rb_63b32c47729d",
+    "rb_8edc0be764d7",
+    "rb_f1c55a342ff6",
+    "rb_933734a315a0"
+  ],
+  "gates": [
+    {
+      "gate": "G1",
+      "scaffold_id": "sc_576cf4d56204",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 31,
+        "total": 31,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "uncovered_nudge_arm": {
+        "cheap": 4,
+        "frontier": 0
+      },
+      "matched_arm": {
+        "cheap": 4,
+        "frontier": 0
+      }
+    },
+    "wall_clock_s": 227.66,
+    "note": "local claude-code/haiku substitute provider (routines/registry.md 'Local substitute mode'); this project's own cost accounting reports usd_total=0.0 for this provider (scaffold_loop.py: 'cost_usd_total += 0.0')."
+  },
+  "replay": {
+    "loop": "scaffold_v1",
+    "task_text": "lift the payload to shelf height",
+    "cheap_model": "claude-code/haiku",
+    "frontier_model": "claude-code/sonnet",
+    "shared_config": {
+      "max_revisions": 3,
+      "episodes_per_batch": 4,
+      "step_budget": 60,
+      "seed": 23
+    },
+    "stagnation_tau": 0.0278,
+    "tau_source": ".runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json",
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b"
+  },
+  "manifest_path": null,
+  "control": {
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-12-22-uncovered-entity-nudge.md",
+    "queue_manifest": "experiments/queue/2026-12-22.yaml",
+    "uncovered_nudge_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "consecutive_structural_diffs": [
+        0.064,
+        0.0263,
+        0.0795
+      ],
+      "stagnant_symbol_flat_positions": [
+        1
+      ],
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 0
+      },
+      "status": "completed"
+    },
+    "matched_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "consecutive_structural_diffs": [
+        0.1315,
+        0.109,
+        0.0535
+      ],
+      "stagnant_symbol_flat_positions": [],
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 0
+      },
+      "status": "completed"
+    },
+    "tau": 0.0278,
+    "common_stagnant_symbol_flat_positions": [],
+    "usable_positions": [],
+    "per_position_checks": [],
+    "g1_on_final_uncovered_nudge_scaffold": {
+      "gate": "G1",
+      "scaffold_id": "sc_576cf4d56204",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 31,
+        "total": 31,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    },
+    "confirms_if_met": false,
+    "refutes_if_met": false,
+    "outcome": "inconclusive",
+    "outcome_detail": "no position was simultaneously stagnant-and-symbol_set-flat in both arms' own trajectories (nudge_positions=[1], matched_positions=[], common=[]) with a non-empty uncovered set at that position -- the three stacked preconditions named in the increment's own \u00a75 were not jointly met in this live run. Not evidence for or against the mechanism; does not match either pre-registered outcome.",
+    "note": "single-dimension recheck of ScaffoldLoopConfig.stagnation_uncovered_nudge only (stagnation_feedback=True, stagnation_component_feedback=True, show_uncovered_entities=True on both arms); no gate threshold, tau derivation, diff formula, or rubric criterion edited -- tau is read from the committed calibration run, never adjusted."
+  }
+}

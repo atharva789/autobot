@@ -32,7 +32,7 @@ motivating_observation: >
   leaving "change which entities you reference" unconstrained.
 change:
   file: packages/research/loop_research/scaffold_loop.py
-  status: not yet implemented
+  status: implemented 2026-12-23
   description: >
     New opt-in ScaffoldLoopConfig field `stagnation_uncovered_nudge: bool = False`, requiring both
     `stagnation_component_feedback=True` and `show_uncovered_entities=True` (eager validation
@@ -66,12 +66,31 @@ refutes_if: >
   alone, meaning the model was never short of a concrete target and the real bottleneck (if any) is
   permission or motivation to reference an uncovered entity, not information about which ones exist.
 cost_estimate_usd: 0.0
-status: queued
+status: executed
+executed: 2026-12-23
+result_run: .runs/loop_research/2026-12-23T14-32-20Z_increment-2026-12-22-recheck_d05024/run.json
+outcome: inconclusive
+outcome_note: >
+  Implemented stagnation_uncovered_nudge exactly per the change description above (7 new tests,
+  153/153 loop_research tests pass). Executed the matched-pair live recheck via
+  increment_2026_12_22_recheck.py: stagnation_feedback=True, stagnation_component_feedback=True,
+  and show_uncovered_entities=True on both arms, differing only in stagnation_uncovered_nudge, same
+  shared config shape as 2026-12-20's own recheck, tau=0.0278 from the same committed calibration
+  run. The nudge arm's own consecutive_structural_diffs = [0.064, 0.0263, 0.0795] had exactly one
+  stagnant-and-symbol_set-flat position (index 1); the matched arm's own
+  consecutive_structural_diffs = [0.1315, 0.109, 0.0535] had zero such positions -- every diff
+  above tau. confirms_if/refutes_if both require a position common to both arms' own trajectories;
+  with the matched arm never landing in the below-tau-and-symbol_set-flat band at all, there is no
+  common position to evaluate either pre-registered outcome against. Not a confirmation, not a
+  refutation -- a non-informative data point, the exact "inconclusive" category the increment's own
+  §5 pre-registered for this (three stacked preconditions, harder to hit live than 2026-12-20's
+  single one). G1 on the final nudge-arm scaffold: passed=True, score=1.0 (no regression). Full
+  detail in the increment's own §7 (added 2026-12-23).
 note: >
-  Proposed 2026-12-22, not implemented today, same propose/execute split every prior increment in
-  this chain has used (2026-11-09, 2026-12-02, 2026-12-04, 2026-12-06, 2026-12-08, 2026-12-10,
-  2026-12-12, 2026-12-14, 2026-12-16, 2026-12-18, 2026-12-20). Build order remains 7/8 (step 8
-  externally blocked on evals/policy_synthesis/holdout/, not read this firing, filename or content).
-  No gate/tau/rubric criterion touched; structural_diff.py/tau.py/g1.py read-only this firing (no
-  code edited at all today -- a pure research-day proposal). No holdout-* path read. .runs/ history
-  untouched, nothing appended today (no new run executed). No Compose service added.
+  Proposed 2026-12-22, implemented and executed 2026-12-23, same propose/execute split every prior
+  increment in this chain has used (2026-11-09, 2026-12-02, 2026-12-04, 2026-12-06, 2026-12-08,
+  2026-12-10, 2026-12-12, 2026-12-14, 2026-12-16, 2026-12-18, 2026-12-20). Build order remains 7/8
+  (step 8 externally blocked on evals/policy_synthesis/holdout/, not read this firing, filename or
+  content). No gate/tau/rubric criterion touched; structural_diff.py/tau.py/g1.py read-only. No
+  holdout-* path read. .runs/ history appended only (new run log, nothing rewritten). No Compose
+  service added.

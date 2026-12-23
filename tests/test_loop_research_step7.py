@@ -1297,3 +1297,195 @@ def test_stagnation_component_feedback_adds_zero_model_calls() -> None:
 
     shown, hidden = run(True), run(False)
     assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]
+
+
+# --- increment 2026-12-22: uncovered-entity-targeted nudge on a flat symbol_set ------------------
+
+
+def test_stagnation_uncovered_nudge_requires_stagnation_component_feedback() -> None:
+    """Increment 2026-12-22 §2: this flag has nothing to attach to (no `flat` list) when
+    `stagnation_component_feedback` is `False`, even with `show_uncovered_entities=True` -- must
+    fail fast, before any model call, same pattern as every other eager-validation check in this
+    file."""
+
+    config = ScaffoldLoopConfig(
+        stagnation_uncovered_nudge=True,
+        stagnation_component_feedback=False,
+        show_uncovered_entities=True,
+        stagnation_feedback=True,
+        stagnation_tau=_TAU,
+    )
+    with patch.object(scaffold_loop, "_invoke", side_effect=AssertionError("must not be called")):
+        with pytest.raises(ValueError, match="stagnation_uncovered_nudge"):
+            run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+
+def test_stagnation_uncovered_nudge_requires_show_uncovered_entities() -> None:
+    """Increment 2026-12-22 §2: this flag has nothing to attach to (no `uncovered` dict in scope
+    as ground truth the model is told about) when `show_uncovered_entities` is `False`, even with
+    `stagnation_component_feedback=True` -- must fail fast, before any model call."""
+
+    config = ScaffoldLoopConfig(
+        stagnation_uncovered_nudge=True,
+        stagnation_component_feedback=True,
+        show_uncovered_entities=False,
+        stagnation_feedback=True,
+        stagnation_tau=_TAU,
+    )
+    with patch.object(scaffold_loop, "_invoke", side_effect=AssertionError("must not be called")):
+        with pytest.raises(ValueError, match="stagnation_uncovered_nudge"):
+            run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+
+def test_stagnation_uncovered_nudge_false_preserves_existing_behavior() -> None:
+    """At the default (`False`), today's change must be byte-for-byte inert relative to
+    `stagnation_component_feedback` alone, including the exact prompt text, even with a stagnant,
+    `symbol_set`-flat revision that would otherwise trigger the new clause."""
+
+    captured_prompts: list[str] = []
+
+    def run(uncovered_nudge: bool) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [
+            _initial_reply_json(),
+            _revision_reply_json_with_tiny_weight_nudge(),
+            _revision_reply_json(),
+        ]
+
+        def fake_invoke(provider_model: str, prompt: str) -> str:
+            captured_prompts.append(prompt)
+            return json.dumps(calls.pop(0))
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=fake_invoke):
+            config = ScaffoldLoopConfig(
+                max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+                stagnation_feedback=True, stagnation_tau=_TAU,
+                stagnation_component_feedback=True, show_uncovered_entities=True,
+                stagnation_uncovered_nudge=uncovered_nudge,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    default_result = run(False)
+    default_prompts = list(captured_prompts)
+    captured_prompts.clear()
+    enabled_result = run(True)
+
+    assert default_result.status == enabled_result.status == "completed"
+    assert default_result.cost["calls_by_tier"] == enabled_result.cost["calls_by_tier"]
+    assert all("not yet referenced by any reward term or termination" not in p for p in default_prompts)
+    assert any("not yet referenced by any reward term or termination" in p for p in captured_prompts)
+
+
+def test_stagnation_uncovered_nudge_names_uncovered_entities_when_symbol_set_is_flat() -> None:
+    """The stubbed revision-1 reply (`_revision_reply_json_with_tiny_weight_nudge`) leaves
+    `symbol_set` at jaccard distance 0.0 while staying below tau overall (only `weight_distance`
+    moves, and only slightly) -- exactly the precondition this increment targets. The nudge must
+    name the real, mechanically-computed uncovered set (dev-a's seven joints, `grip_center`, all
+    six actuators, and the two sensors this fixture never references), not a self-report."""
+
+    captured_prompts: list[str] = []
+    calls = [
+        _initial_reply_json(),
+        _revision_reply_json_with_tiny_weight_nudge(),
+        _revision_reply_json(),
+    ]
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]):
+        config = ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+            stagnation_feedback=True, stagnation_tau=_TAU,
+            stagnation_component_feedback=True, show_uncovered_entities=True,
+            stagnation_uncovered_nudge=True,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    _, entities = load_model_and_entities(DEV_A_SCHEMA)
+    assert result.status == "completed"
+    second_revision_prompt = captured_prompts[2]
+    assert '"symbol_set": 0.0' in second_revision_prompt  # sanity: this fixture keeps it flat
+    assert "not yet referenced by any reward term or termination" in second_revision_prompt
+    assert "Prefer referencing one of these over swapping" in second_revision_prompt
+    nudge_clause = second_revision_prompt.split("not yet referenced")[1][:2000]
+    for joint in entities.joints:
+        assert joint in nudge_clause
+    assert '"grip_center"' in nudge_clause
+    assert '"s_payload_pos"' in nudge_clause
+    assert '"s_target_pos"' in nudge_clause
+    assert '"payload_center"' not in nudge_clause  # referenced already -- must not be listed
+
+
+def test_stagnation_uncovered_nudge_absent_without_the_flag() -> None:
+    """Same stagnant, `symbol_set`-flat, coverage-incomplete fixture as the positive test above,
+    but with `stagnation_uncovered_nudge=False` (and both parent flags still `True`) -- the plain
+    component-breakdown sentence must render exactly as 2026-12-20 left it, with no uncovered-entity
+    clause appended."""
+
+    captured_prompts: list[str] = []
+    calls = [
+        _initial_reply_json(),
+        _revision_reply_json_with_tiny_weight_nudge(),
+        _revision_reply_json(),
+    ]
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]):
+        config = ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+            stagnation_feedback=True, stagnation_tau=_TAU,
+            stagnation_component_feedback=True, show_uncovered_entities=True,
+            stagnation_uncovered_nudge=False,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    second_revision_prompt = captured_prompts[2]
+    assert "Component breakdown of that D" in second_revision_prompt
+    assert "not yet referenced by any reward term or termination" not in second_revision_prompt
+
+
+def test_stagnation_uncovered_nudge_absent_when_the_prior_edit_was_above_tau() -> None:
+    """Mirrors `stagnation_component_feedback`'s own above-tau test: `component_feedback_line`
+    itself is empty outside the below-tau branch, so the uncovered-entity clause built on top of it
+    must be absent too, even with every flag on."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json_with_different_names(), _revision_reply_json()]
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]):
+        config = ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+            stagnation_feedback=True, stagnation_tau=_TAU,
+            stagnation_component_feedback=True, show_uncovered_entities=True,
+            stagnation_uncovered_nudge=True,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    second_revision_prompt = captured_prompts[2]
+    assert "This is above tau" in second_revision_prompt
+    assert "Component breakdown of that D" not in second_revision_prompt
+    assert "not yet referenced by any reward term or termination" not in second_revision_prompt
+
+
+def test_stagnation_uncovered_nudge_adds_zero_model_calls() -> None:
+    """Mirrors `stagnation_component_feedback`'s own 2026-12-20 proof: fattens the existing
+    revision prompt, never adds a call, flag on or off."""
+
+    def run(uncovered_nudge: bool) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [
+            _initial_reply_json(),
+            _revision_reply_json_with_tiny_weight_nudge(),
+            _revision_reply_json(),
+        ]
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))):
+            config = ScaffoldLoopConfig(
+                max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+                stagnation_feedback=True, stagnation_tau=_TAU,
+                stagnation_component_feedback=True, show_uncovered_entities=True,
+                stagnation_uncovered_nudge=uncovered_nudge,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    shown, hidden = run(True), run(False)
+    assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]

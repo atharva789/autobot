@@ -291,7 +291,24 @@ class ScaffoldLoopConfig:
     any, moved not at all, rather than leaving the model to infer what "a larger change" means.
     `False` (the default) leaves `_REVISION_PROMPT`'s formatted text byte-for-byte identical to
     every existing call site; adds zero model calls either way (same C6 pattern as every flag
-    above)."""
+    above).
+
+    `stagnation_uncovered_nudge` is new (increment 2026-12-22): extends
+    `stagnation_component_feedback` rather than acting as an independent fourth mechanism -- the
+    eager validation below raises if this is `True` while `stagnation_component_feedback` is
+    `False` or `show_uncovered_entities` is `False`, since this flag has nothing to attach to
+    without both parents' already-computed values (`flat` and `uncovered` respectively). When all
+    three flags are `True`, `own_diff < stagnation_tau`, and `"symbol_set"` is one of that
+    revision's own flat components, `component_feedback_line` gains one further clause naming the
+    specific schema entities `_uncovered_entities` (line computed unconditionally every revision,
+    reused exactly, not a second call) already found uncovered -- closing the narrower failure mode
+    named in 2026-12-20's own increment §5, where a model could move `symbol_set`'s jaccard distance
+    by swapping between two entities the scaffold already references instead of adding new schema
+    engagement. Renders nothing when `symbol_set` is not flat or no entity kind has an uncovered
+    name. `False` (the default) leaves `_REVISION_PROMPT`'s formatted text byte-for-byte identical
+    to every existing call site; adds zero model calls either way (same C6 pattern as every flag
+    above). Does not close the deeper gap that a model can still pick a schema-real but
+    task-irrelevant uncovered entity -- see the increment's own §5."""
 
     max_revisions: int = 8
     episodes_per_batch: int = 64
@@ -308,6 +325,7 @@ class ScaffoldLoopConfig:
     show_uncovered_entities: bool = False
     stagnation_feedback: bool = False
     stagnation_component_feedback: bool = False
+    stagnation_uncovered_nudge: bool = False
 
 
 @dataclass(frozen=True)
@@ -674,6 +692,18 @@ def run_scaffold_loop(
             "combination rather than letting it render as a silent no-op."
         )
 
+    if config.stagnation_uncovered_nudge and not (
+        config.stagnation_component_feedback and config.show_uncovered_entities
+    ):
+        raise ValueError(
+            "stagnation_uncovered_nudge=True has nothing to attach to unless both "
+            "stagnation_component_feedback=True and show_uncovered_entities=True (increment "
+            "2026-12-22): it reuses component_feedback_line's own `flat` list and the "
+            "unconditionally-computed `uncovered` dict, neither of which exists without both "
+            "parent flags. Failing fast on the nonsensical combination rather than letting it "
+            "render as a silent no-op."
+        )
+
     schema_path = Path(schema_path)
     schema_digest = "sha256:" + hashlib.sha256(schema_path.read_bytes()).hexdigest()
     model, entities = load_model_and_entities(schema_path)
@@ -775,6 +805,21 @@ def run_scaffold_loop(
                     "weight_distance": normalized_weight_distance(parent, child),
                 }
                 flat = [name for name, value in components.items() if value == 0.0]
+                # Increment 2026-12-22: extends the flat-component branch with the specific
+                # uncovered entities `uncovered` (computed unconditionally above, line ~730) found
+                # -- zero new state, zero new model call, no second call to _uncovered_entities.
+                uncovered_nudge = ""
+                if (
+                    config.stagnation_uncovered_nudge
+                    and "symbol_set" in flat
+                    and any(uncovered.values())
+                ):
+                    uncovered_nudge = (
+                        " These schema entities are not yet referenced by any reward term or "
+                        f"termination: {json.dumps(uncovered)}. Prefer referencing one of these "
+                        "over swapping between entities this scaffold already references -- that "
+                        "would move symbol_set without adding any new schema engagement."
+                    )
                 component_feedback_line = (
                     " Component breakdown of that D: "
                     f"{json.dumps({k: round(v, 4) for k, v in components.items()})}. "
@@ -786,6 +831,7 @@ def run_scaffold_loop(
                         else "Every component moved at least slightly, but not enough in "
                         "aggregate to clear tau."
                     )
+                    + uncovered_nudge
                 )
             prompt = _REVISION_PROMPT.format(
                 entity_table=entity_table_text,

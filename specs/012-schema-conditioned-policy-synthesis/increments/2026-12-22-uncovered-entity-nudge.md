@@ -1,7 +1,40 @@
 # Increment 2026-12-22 — uncovered-entity-targeted nudge on a flat `symbol_set`
 
-**Status:** proposed, not implemented. Propose/execute split 2026-11-09/2026-12-02/2026-12-04/
-2026-12-06/2026-12-08/2026-12-10/2026-12-12/2026-12-14/2026-12-16/2026-12-18/2026-12-20 used.
+**Status:** implemented 2026-12-23 (`ScaffoldLoopConfig.stagnation_uncovered_nudge`,
+`packages/research/loop_research/scaffold_loop.py`, 7 new tests in `tests/test_loop_research_
+step7.py`, 153/153 `loop_research` tests passing) and live-rechecked the same day via
+`packages.research.loop_research.increment_2026_12_22_recheck` — **outcome: inconclusive** (see
+[`run.json`](../../../.runs/loop_research/2026-12-23T14-32-20Z_increment-2026-12-22-recheck_d05024/run.json)).
+Propose/execute split 2026-11-09/2026-12-02/2026-12-04/2026-12-06/2026-12-08/2026-12-10/
+2026-12-12/2026-12-14/2026-12-16/2026-12-18/2026-12-20 used; this is the "execute" side of that
+pair for this increment.
+
+## 7. Live recheck result (2026-12-23, added after §1-6 above were proposed 2026-12-22)
+
+Matched pair of live runs on `dev-a` per §4's method exactly (`stagnation_feedback=True`,
+`stagnation_component_feedback=True`, `show_uncovered_entities=True` on both arms, differing only
+in `stagnation_uncovered_nudge`; `max_revisions=3`, `episodes_per_batch=4`, `step_budget=60`,
+`seed=23`, tau=0.0278 read from the committed `2026-08-06T13-35-51Z_step5_e3a5ab` calibration run).
+Both arms completed, 4 cheap-tier calls each, 0 frontier escalations, $0 spend (local substitute
+provider), G1 passed 1.0 on the nudge arm's final scaffold.
+
+Result, read directly from the committed run log: the nudge arm's own trajectory had exactly one
+stagnant-and-`symbol_set`-flat position (`diffs=[0.064, 0.0263, 0.0795]`, position 1 at
+`diffs[1]=0.0263 < tau`); the matched arm's own trajectory had **zero** such positions
+(`diffs=[0.1315, 0.109, 0.0535]`, every diff above tau). §4's confirms_if/refutes_if both require a
+position common to *both* arms' own trajectories — with the matched arm never landing in the
+below-tau-and-`symbol_set`-flat band at all, there is no common position to evaluate either
+pre-registered outcome against. This is **inconclusive**, not a negative result: the two arms'
+trajectories diverged (different stagnation/flatness patterns) before the nudge's own precondition
+could even be checked against a matched baseline, mirroring 2026-12-20's own recheck's "zero
+stagnant positions" inconclusive outcome and the risk §5 above named explicitly ("three conditions
+stacked... harder to hit live than 2026-12-20's own single precondition").
+
+No gate/τ/rubric/diff-formula code touched by this recheck; `_uncovered_entities`,
+`structural_diff.py`'s component functions, and `symbols.parse_symbol` were all called read-only
+with their existing signatures. A future firing may need more than one seed/live run to land a
+common qualifying position in both arms — not solved here, reported as a real scope limit per §5's
+own honest caveat.
 **Targets:** loop structure — "what feedback it sees" (routine prompt §"Decide what today is";
 loop-contract.md C3). Closes, without fully resolving, the residual risk
 [2026-12-20's increment](2026-12-20-component-targeted-stagnation-feedback.md) named on **itself**

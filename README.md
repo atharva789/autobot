@@ -53,52 +53,53 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-22** · build order: still 7/8 · proposed a new increment (not implemented today):
-uncovered-entity-targeted nudge on a flat `symbol_set`
+**2026-12-23** · build order: still 7/8 · implemented and executed 2026-12-22's increment:
+uncovered-entity-targeted nudge on a flat `symbol_set` — **outcome: inconclusive**
 
-Ran step 0 first, per `v2`'s own guidance (the live trigger still bootstraps `v1` verbatim, but
-this firing checked anyway, avoiding the v1/v2 near-miss this journal has logged dozens of times):
-`git fetch origin` + checked out `routine/experiments` before reading `spec.md`/`plan.md` at all.
-`gh api repos/atharva789/autobot/pulls/6` confirms PR #6 still open (draft,
-`mergeable_state: clean`, **142 days open**, created `2026-08-02`, 157 commits, 87 comments, 0
-reviews). Read `spec.md`, `plan.md` §7, `contracts/eval-contract.md`, the last registry rows, both
-prompt versions, and
-[`increments/2026-12-20-component-targeted-stagnation-feedback.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-20-component-targeted-stagnation-feedback.md)
-in full before proposing anything. Build order confirmed still 7/8; step 8 still externally blocked
-on `evals/policy_synthesis/holdout/` (not read this firing, filename or content). Every
-`experiments/queue/*.yaml` through `2026-12-20.yaml` is already `status: executed` — no unexecuted
-item waiting, so today proposes rather than executes.
+Checked `origin/routine/experiments` and PR #6 before reading `plan.md`'s build order against
+anything else — `gh api repos/atharva789/autobot/pulls/6` confirms PR #6 still open (draft,
+`mergeable_state: clean`, created `2026-08-02`, now 158 commits, 88 comments, 0 reviews). Read
+`spec.md`, `plan.md` §7, `routines/registry.md`'s last rows, and
+[`increments/2026-12-22-uncovered-entity-nudge.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-22-uncovered-entity-nudge.md)
+in full: that increment was queued, not implemented, as of 2026-12-22 — today implements and
+executes it, the same propose/execute split this chain has used since 2026-11-09.
 
-Wrote
-[`increments/2026-12-22-uncovered-entity-nudge.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-22-uncovered-entity-nudge.md):
-closes, without fully resolving, the residual risk 2026-12-20's own increment named on itself (§5,
-scored 4/5) — naming `symbol_set` as flat tells the model *that* it must change which entities it
-references, never *which* entities are available, leaving room for a model to swap between two
-already-referenced entities and move `symbol_set` without any new schema engagement. Proposes a new
-opt-in `ScaffoldLoopConfig.stagnation_uncovered_nudge: bool = False`, requiring both
-`stagnation_component_feedback=True` and `show_uncovered_entities=True`; when `symbol_set` is flat
-and at least one entity kind has an uncovered name, names those specific entities in the revision
-prompt (reusing the already-computed `_uncovered_entities` value from line 730 — no new function,
-no new model call). Scored against `contracts/eval-contract.md`'s rubric: **5/5 falsifiability,
-grounding, scope, cost awareness; 4/5 cheat resistance** — honestly short of 5 because naming an
-uncovered entity does not make referencing it task-meaningful; G1 only requires schema-real, never
-task-useful, and nothing in this or any prior mechanism on this branch closes that deeper gap. All
-five dimensions ≥ 3 — queued, not discarded, as
-[`experiments/queue/2026-12-22.yaml`](experiments/queue/2026-12-22.yaml). Not implemented today,
-same propose/execute split every prior increment in this chain has used.
+Implemented exactly per the increment's §2: new opt-in `ScaffoldLoopConfig.
+stagnation_uncovered_nudge: bool = False` in `scaffold_loop.py`, eager-validated to require both
+`stagnation_component_feedback=True` and `show_uncovered_entities=True`; when all three flags are
+set, the prior edit is below tau, and `symbol_set` is one of that revision's own flat components,
+`component_feedback_line` gains one clause naming the schema entities `_uncovered_entities` already
+computes every revision (reused exactly, zero new model calls). 7 new tests in
+`tests/test_loop_research_step7.py` — **153/153 `loop_research` tests pass**
+(`python -m pytest tests/test_loop_research_*.py`). `False` (the default) is byte-for-byte inert,
+proven by a dedicated test. No gate/τ/rubric/diff-formula file touched; `structural_diff.py` and
+`_uncovered_entities` called read-only with their existing signatures.
 
-No code touched today — `scaffold_loop.py`, `structural_diff.py`, `tau.py`, `g1.py` all read-only;
-confirmed **146/146 `loop_research` tests still pass**
-(`python -m pytest tests/test_loop_research_*.py`) with zero diff. No gate/τ/rubric/diff-formula
-edited. No `holdout-*` path read, filename or content. `.runs/` history untouched — no run executed
-today. No Compose service added.
+Executed the live recheck
+([`increment_2026_12_22_recheck.py`](packages/research/loop_research/increment_2026_12_22_recheck.py))
+per the increment's §4 method: a matched pair of live runs on `dev-a` against the local
+`claude-code`/haiku substitute provider ($0 spend), `stagnation_feedback`/
+`stagnation_component_feedback`/`show_uncovered_entities` all `True` on both arms, differing only
+in `stagnation_uncovered_nudge`, tau=0.0278 read from the committed 2026-08-06 calibration run.
+Read directly from the committed
+[`run.json`](.runs/loop_research/2026-12-23T14-32-20Z_increment-2026-12-22-recheck_d05024/run.json):
+the nudge arm's `consecutive_structural_diffs = [0.064, 0.0263, 0.0795]` had exactly one
+stagnant-and-`symbol_set`-flat position; the matched arm's `consecutive_structural_diffs =
+[0.1315, 0.109, 0.0535]` had **zero** such positions. Both `confirms_if`/`refutes_if` require a
+position common to both arms' own trajectories, and none existed — **outcome: inconclusive**, the
+exact category the increment's own §5 pre-registered for this precondition failing to land. G1 on
+the nudge arm's final scaffold: passed, score 1.0 (no regression). A real, honestly-reported
+non-result, not a confirmation or a refutation.
 
-`get_trigger` confirms the live trigger still bootstraps from `daily-loop-research.v1.md` verbatim,
-`updated_at` still unchanged at `2026-10-27T19:09:52Z` (**56 days**) — no push notification sent for
-this unchanged fact, or for today's routine proposal: a separate, active, self-rescheduling PR-#6
-check-in watcher already covers the trigger-staleness/PR-backlog state and has escalated it via
-push notification many times before; a new queued-but-unexecuted proposal is research cadence, not
-an escalation.
+No gate/τ/rubric/diff-formula edited; `_uncovered_entities`/`structural_diff.py`'s component
+functions/`symbols.parse_symbol` all called read-only. No `holdout-*` path read, filename or
+content. `.runs/` history appended only (one new run directory). No Compose service added.
+
+`get_trigger` confirms the live trigger still bootstraps from `daily-loop-research.v1.md` verbatim
+(this firing's own bootstrap message did too, and avoided every v1/v2 near-miss this journal has
+logged dozens of times by checking `origin/routine/experiments` before deciding anything, same as
+yesterday) — no new push notification sent for this unchanged fact; the separate, active,
+self-rescheduling PR-#6 check-in watcher already covers it.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
