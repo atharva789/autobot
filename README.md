@@ -53,53 +53,57 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-23** · build order: still 7/8 · implemented and executed 2026-12-22's increment:
-uncovered-entity-targeted nudge on a flat `symbol_set` — **outcome: inconclusive**
+**2026-12-24** · build order: still 7/8 · research day: proposed a new increment (not executed
+today) — saturation-prioritized uncovered-entity nudge
 
 Checked `origin/routine/experiments` and PR #6 before reading `plan.md`'s build order against
 anything else — `gh api repos/atharva789/autobot/pulls/6` confirms PR #6 still open (draft,
-`mergeable_state: clean`, created `2026-08-02`, now 158 commits, 88 comments, 0 reviews). Read
-`spec.md`, `plan.md` §7, `routines/registry.md`'s last rows, and
-[`increments/2026-12-22-uncovered-entity-nudge.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-22-uncovered-entity-nudge.md)
-in full: that increment was queued, not implemented, as of 2026-12-22 — today implements and
-executes it, the same propose/execute split this chain has used since 2026-11-09.
+`mergeable_state: clean`, created `2026-08-02`, now 159 commits, 89 comments, 0 reviews, **144 days
+open**). Installed `mujoco`/`numpy`/`pydantic`/`pytest`/`pyyaml`/`python-dotenv`/`langsmith`/
+`langchain`/`langchain-openai` fresh and reran the full suite before touching anything —
+**153/153 `tests/test_loop_research_*.py` pass** against `HEAD ceededaf`, unchanged from
+2026-12-23's count (no code edited today). Build order (`plan.md` §7) confirmed still 7/8; step 8
+still externally blocked on `evals/policy_synthesis/holdout/` (only a placeholder `README.md`
+exists there — confirmed via a filename-only listing, content not read). Checked every
+`experiments/queue/*.yaml`: all `status: executed` through `2026-12-22.yaml` — no unexecuted item
+waiting, so today proposes rather than executes.
 
-Implemented exactly per the increment's §2: new opt-in `ScaffoldLoopConfig.
-stagnation_uncovered_nudge: bool = False` in `scaffold_loop.py`, eager-validated to require both
-`stagnation_component_feedback=True` and `show_uncovered_entities=True`; when all three flags are
-set, the prior edit is below tau, and `symbol_set` is one of that revision's own flat components,
-`component_feedback_line` gains one clause naming the schema entities `_uncovered_entities` already
-computes every revision (reused exactly, zero new model calls). 7 new tests in
-`tests/test_loop_research_step7.py` — **153/153 `loop_research` tests pass**
-(`python -m pytest tests/test_loop_research_*.py`). `False` (the default) is byte-for-byte inert,
-proven by a dedicated test. No gate/τ/rubric/diff-formula file touched; `structural_diff.py` and
-`_uncovered_entities` called read-only with their existing signatures.
+Picked up directly where both 2026-12-20's and 2026-12-22's own increments left an explicit, named,
+unresolved residual: the uncovered-entity nudge can be satisfied by a schema-real but
+task-irrelevant pick, since G1 only checks schema-reality, never task-usefulness. Read
+`scaffold_loop.py` fresh (line numbers re-verified): `batch = batches[-1]` (line 757) is already in
+scope three lines before `uncovered` is computed (line 760), and `RolloutBatch.joint_saturation`
+(`scaffold.py:138`) — joint names the rollout itself drove to their limit — is already rendered
+into every revision prompt (line 846) but never read together with the uncovered-entity nudge.
 
-Executed the live recheck
-([`increment_2026_12_22_recheck.py`](packages/research/loop_research/increment_2026_12_22_recheck.py))
-per the increment's §4 method: a matched pair of live runs on `dev-a` against the local
-`claude-code`/haiku substitute provider ($0 spend), `stagnation_feedback`/
-`stagnation_component_feedback`/`show_uncovered_entities` all `True` on both arms, differing only
-in `stagnation_uncovered_nudge`, tau=0.0278 read from the committed 2026-08-06 calibration run.
-Read directly from the committed
-[`run.json`](.runs/loop_research/2026-12-23T14-32-20Z_increment-2026-12-22-recheck_d05024/run.json):
-the nudge arm's `consecutive_structural_diffs = [0.064, 0.0263, 0.0795]` had exactly one
-stagnant-and-`symbol_set`-flat position; the matched arm's `consecutive_structural_diffs =
-[0.1315, 0.109, 0.0535]` had **zero** such positions. Both `confirms_if`/`refutes_if` require a
-position common to both arms' own trajectories, and none existed — **outcome: inconclusive**, the
-exact category the increment's own §5 pre-registered for this precondition failing to land. G1 on
-the nudge arm's final scaffold: passed, score 1.0 (no regression). A real, honestly-reported
-non-result, not a confirmation or a refutation.
+Wrote
+[`increments/2026-12-24-saturation-prioritized-uncovered-nudge.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-24-saturation-prioritized-uncovered-nudge.md):
+a new opt-in `ScaffoldLoopConfig.stagnation_uncovered_nudge_prioritize_saturated: bool = False`,
+gated on `stagnation_uncovered_nudge=True`. When that parent nudge already fires and the
+intersection of the uncovered joint set and the current batch's own `joint_saturation` keys is
+non-empty, the nudge text names those specific joints as rollout-observed, ahead of the rest of the
+unordered uncovered set; empty intersection renders nothing (byte-identical to 2026-12-22's text).
+Zero new model calls, zero new `RolloutBatch` field, no change to `_uncovered_entities` or
+`structural_diff.py`. Scored against `contracts/eval-contract.md`'s rubric:
+**5/5/5/5 falsifiability/grounding/scope/cost-awareness, 4/5 cheat resistance** — scored honestly
+below 5 because saturation is observed behavior, not proof of task-relevance; a joint can saturate
+from an unrelated motion and this mechanism cannot tell the difference. All five dimensions ≥ 3 —
+queued, not discarded, as
+[`experiments/queue/2026-12-24.yaml`](experiments/queue/2026-12-24.yaml). **Not implemented
+today**, same propose/execute split 2026-11-09 through 2026-12-22 has used.
 
-No gate/τ/rubric/diff-formula edited; `_uncovered_entities`/`structural_diff.py`'s component
-functions/`symbols.parse_symbol` all called read-only. No `holdout-*` path read, filename or
-content. `.runs/` history appended only (one new run directory). No Compose service added.
+No gate/τ/rubric/diff-formula code edited today (`git status`/`git diff` confirmed `scaffold_loop.py`/
+`structural_diff.py`/`tau.py`/`g1.py` untouched). No `holdout-*` path read beyond a filename-only
+listing. `.runs/` history untouched — no run executed today, nothing appended. No Compose service
+added.
 
 `get_trigger` confirms the live trigger still bootstraps from `daily-loop-research.v1.md` verbatim
-(this firing's own bootstrap message did too, and avoided every v1/v2 near-miss this journal has
-logged dozens of times by checking `origin/routine/experiments` before deciding anything, same as
-yesterday) — no new push notification sent for this unchanged fact; the separate, active,
-self-rescheduling PR-#6 check-in watcher already covers it.
+(`updated_at` unchanged since 2026-10-27) — this firing's own bootstrap message did too, and
+avoided the v1/v2 near-miss this journal has logged dozens of times by checking
+`origin/routine/experiments` and PR #6 before writing any code. No new push notification sent: the
+separate, self-rescheduling "PR #6 check-in" watcher already covers the trigger-staleness/PR-backlog
+state, and its own stored instructions explicitly exclude "a research proposal merely
+queued/discussed without a result" from re-notification — today's proposal is exactly that case.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
