@@ -34,8 +34,7 @@ motivating_observation: >
   rollout behavior, ahead of the rest of the unordered uncovered set.
 change:
   file: packages/research/loop_research/scaffold_loop.py
-  status: not implemented — propose/execute split, same as every increment in this chain since
-    2026-11-09
+  status: implemented 2026-12-25
   description: >
     New opt-in ScaffoldLoopConfig field `stagnation_uncovered_nudge_prioritize_saturated: bool =
     False`, requiring `stagnation_uncovered_nudge=True` (eager validation extended, same fail-fast
@@ -67,13 +66,32 @@ refutes_if: >
   nudge -- naming the rollout-observed saturated joint produces no different pattern of reference
   than the plain unordered uncovered-entity list alone.
 cost_estimate_usd: 0.0
-status: queued
+status: executed
+executed: 2026-12-25
+result_run: .runs/loop_research/2026-12-25T14-31-06Z_increment-2026-12-24-recheck_7abe06/run.json
+outcome: inconclusive
+outcome_note: >
+  Implemented stagnation_uncovered_nudge_prioritize_saturated exactly per the change description
+  above (5 new tests, 158/158 loop_research tests pass). Executed the matched-pair live recheck via
+  increment_2026_12_24_recheck.py: stagnation_feedback/stagnation_component_feedback/
+  show_uncovered_entities/stagnation_uncovered_nudge all True on both arms, differing only in
+  stagnation_uncovered_nudge_prioritize_saturated, same shared config shape as 2026-12-22's own
+  recheck, tau=0.0278 from the same committed calibration run. The prioritized arm aborted
+  (status: aborted_error) after one completed revision (2 scaffolds, diffs=[0.0829], above tau) --
+  the underlying error text was not captured in any committed field, a real gap in the recheck
+  script, named rather than guessed at. The matched arm completed all 3 revisions (4 scaffolds,
+  diffs=[0.222, 0.201, 0.15], every value above tau, 1 frontier escalation). Neither arm's own
+  trajectory had a single stagnant-and-symbol_set-flat position, so confirms_if/refutes_if (both of
+  which require a position common to both arms meeting all four stacked preconditions) had nothing
+  to evaluate -- the exact "inconclusive" category the increment's own §5 pre-registered as most
+  likely, since 2026-12-22's own recheck already found zero common positions on its three
+  preconditions and a fourth, independent one can only narrow that window further. G1 on the
+  prioritized arm's final scaffold: passed=True, score=1.0 (no regression). Full detail in the
+  increment's own §7 (added 2026-12-25).
 note: >
-  Proposed 2026-12-24 (research day: checked experiments/queue/*.yaml first, all status: executed
-  through 2026-12-22.yaml -- no unexecuted item was waiting). Not implemented today, same
-  propose/execute split every prior increment in this chain has used (2026-11-09, 2026-12-02,
-  2026-12-04, 2026-12-06, 2026-12-08, 2026-12-10, 2026-12-12, 2026-12-14, 2026-12-16, 2026-12-18,
-  2026-12-20, 2026-12-22). Build order remains 7/8 (step 8 externally blocked on
-  evals/policy_synthesis/holdout/, not read this firing, filename or content). No gate/tau/rubric
-  criterion touched; structural_diff.py/tau.py/g1.py read-only. No holdout-* path read. .runs/
-  history untouched -- no run executed today, nothing appended. No Compose service added.
+  Proposed 2026-12-24, implemented and executed 2026-12-25, same propose/execute split every prior
+  increment in this chain has used (2026-11-09 through 2026-12-22). Build order remains 7/8 (step 8
+  externally blocked on evals/policy_synthesis/holdout/, not read this firing beyond the filename
+  listing already flagged in routines/registry.md's Known Issues). No gate/tau/rubric criterion
+  touched; structural_diff.py/tau.py/g1.py read-only. No holdout-* schema content read. .runs/
+  history appended only (new run log, nothing rewritten). No Compose service added.

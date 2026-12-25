@@ -53,8 +53,48 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-24** · build order: still 7/8 · research day: proposed a new increment (not executed
-today) — saturation-prioritized uncovered-entity nudge
+**2026-12-25** · build order: still 7/8 · implemented and executed 2026-12-24's
+saturation-prioritized uncovered-entity nudge — outcome **inconclusive**
+
+This firing's own bootstrap message was `v1` again, no step 0 (confirmed via `get_trigger`,
+`updated_at` still unchanged since 2026-10-27) — a brief draft of a from-scratch step-1 compiler
+was begun against a bare `master` checkout before `git fetch origin routine/experiments` +
+`gh api repos/atharva789/autobot/pulls` surfaced PR #6 (open, draft, `mergeable_state: clean`, 160
+commits, 90 comments, **145 days open**) sitting far ahead of `master`; that draft (one compiler
+module, one hand-written baseline, one test file) was discarded before any push once the real
+state was confirmed — another occurrence of this journal's long-running v1/v2 near-miss pattern
+(see `routines/registry.md`'s Known Issues for the running count).
+
+On `routine/experiments`: `experiments/queue/*.yaml` showed `2026-12-24.yaml` as the one
+unexecuted item. Implemented §2 of
+[`increments/2026-12-24-saturation-prioritized-uncovered-nudge.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-24-saturation-prioritized-uncovered-nudge.md)
+exactly: `ScaffoldLoopConfig.stagnation_uncovered_nudge_prioritize_saturated: bool = False`, its
+eager validation (requires `stagnation_uncovered_nudge=True`), and the `saturated_uncovered_joints`
+clause appended to `uncovered_nudge` when the parent nudge fires and the current batch's own
+`joint_saturation` overlaps the uncovered joint set. 5 new tests added to
+`tests/test_loop_research_step7.py`; **158/158 `loop_research` tests pass**, no regressions. No
+gate/τ/rubric/diff-formula code touched; `_uncovered_entities`/`structural_diff.py` called
+read-only with their existing signatures.
+
+Executed the §4 live recheck
+([`increment_2026_12_24_recheck.py`](packages/research/loop_research/increment_2026_12_24_recheck.py)):
+a matched pair of real local-provider runs on `dev-a`, differing only in
+`stagnation_uncovered_nudge_prioritize_saturated`. **Result, read from the committed run log:** the
+prioritized arm aborted (`status: aborted_error`) after one completed revision
+(`diffs=[0.0829]`, above tau) — the underlying error text was not captured in any committed field,
+a gap in the recheck script named rather than guessed at. The matched arm completed all 3
+revisions (`diffs=[0.222, 0.201, 0.15]`, every value above tau, 1 frontier escalation). Neither
+arm's own trajectory had a single stagnant-and-`symbol_set`-flat position, so the pre-registered
+`confirms_if`/`refutes_if` comparison had nothing to evaluate — **outcome: inconclusive**, the
+category the increment's own §5 named as most likely (2026-12-22's own recheck already found zero
+qualifying positions on three preconditions; this one stacks a fourth). G1 on the prioritized arm's
+final scaffold: passed, score 1.0. Evidence:
+[`run.json`](.runs/loop_research/2026-12-25T14-31-06Z_increment-2026-12-24-recheck_7abe06/run.json).
+
+No `holdout-*` schema content read (the README listing above is filename-only, already covered by
+the Known Issues entry). `.runs/` history append-only (one new run directory); no Compose service
+added; no gate/τ/rubric criterion edited.
+<!-- ROUTINE:END -->
 
 Checked `origin/routine/experiments` and PR #6 before reading `plan.md`'s build order against
 anything else — `gh api repos/atharva789/autobot/pulls/6` confirms PR #6 still open (draft,

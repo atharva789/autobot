@@ -1,0 +1,201 @@
+{
+  "scaffold_id": "sc_9b1cf4dc2d53",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload_center",
+      "weight": 1.0,
+      "expression": "min(site.payload_center.pos.z, site.shelf_target.pos.z)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Rewards payload_center height as it rises toward shelf_target, capped at shelf height so the term stops growing once the payload reaches the shelf."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 2.0,
+      "expression": "0.0 - ((site.grip_center.pos.x - site.payload_center.pos.x) * (site.grip_center.pos.x - site.payload_center.pos.x) + (site.grip_center.pos.y - site.payload_center.pos.y) * (site.grip_center.pos.y - site.payload_center.pos.y) + (site.grip_center.pos.z - site.payload_center.pos.z) * (site.grip_center.pos.z - site.payload_center.pos.z))",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Penalizes squared distance between grip_center and payload_center so the gripper stays on the payload. Weight raised from 0.5 to 2.0 because rollouts show no contact events, meaning the gripper never reached the payload, and squared distances in meters are small enough that 0.5 gave too weak a gradient."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.3,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Rewards left-finger contact with the payload, clamped to [0,1], as a grasp-quality signal. Unchanged; it did not fire in rollouts, but the evidence does not show it is mis-specified."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": -0.01,
+      "expression": "0.0 - abs(actuator.m_shoulder.force)",
+      "symbols": [
+        "actuator.m_shoulder.force"
+      ],
+      "rationale": "Penalizes shoulder actuator force magnitude to discourage saturating the main lift joint."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": -0.01,
+      "expression": "0.0 - abs(actuator.m_elbow.force)",
+      "symbols": [
+        "actuator.m_elbow.force"
+      ],
+      "rationale": "Penalizes elbow actuator force magnitude to keep the lift efficient and within actuator limits."
+    },
+    {
+      "name": "smoothness__j_elbow",
+      "weight": 0.02,
+      "expression": "0.0 - abs(joint.j_elbow.qvel)",
+      "symbols": [
+        "joint.j_elbow.qvel"
+      ],
+      "rationale": "Penalizes elbow joint velocity so the lift motion is smooth and avoids jerks that could shake the payload loose."
+    },
+    {
+      "name": "smoothness__j_finger_right",
+      "weight": 0.02,
+      "expression": "0.0 - abs(joint.j_finger_right.qvel)",
+      "symbols": [
+        "joint.j_finger_right.qvel"
+      ],
+      "rationale": "Penalizes right-finger joint velocity because rollouts show the right finger at its limit for 25% of steps with no contact events, i.e. it slams closed rather than closing onto the payload. Left finger shows no saturation, so no equivalent term is added for it."
+    },
+    {
+      "name": "stability__s_payload_pos",
+      "weight": 0.2,
+      "expression": "0.0 - abs(sensor.s_payload_pos - site.grip_center.pos.z)",
+      "symbols": [
+        "sensor.s_payload_pos",
+        "site.grip_center.pos.z"
+      ],
+      "rationale": "Penalizes height mismatch between the payload position sensor (first channel, assumed to be the vertical coordinate) and grip_center, so the payload moves with the hand rather than sliding. Unchanged."
+    },
+    {
+      "name": "safety__j_base_yaw",
+      "weight": -0.05,
+      "expression": "0.0 - abs(joint.j_base_yaw.qpos)",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "rationale": "Penalizes base yaw deviation from zero so the arm does not swing away from the shelf during the lift. Unchanged; base yaw never saturated in rollouts."
+    },
+    {
+      "name": "bonus__shelf_target",
+      "weight": 1.0,
+      "expression": "clamp(0.03 - abs(site.payload_center.pos.z - site.shelf_target.pos.z), 0.0, 1.0)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Gives a bonus that is positive only while payload_center is within 0.03 of shelf_target height, peaking at exact height. Unchanged."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "abs(site.payload_center.pos.z - site.shelf_target.pos.z) < 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "payload_dropped_payload_center",
+      "predicate": "site.payload_center.pos.z < site.grip_center.pos.z - 0.10",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.grip_center.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.1
+      ],
+      "advance_when": "success rate >= 0.8 over the last 500 episodes at this stage"
+    },
+    {
+      "stage": 1,
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.3
+      ],
+      "advance_when": "success rate >= 0.8 over the last 500 episodes at this stage"
+    },
+    {
+      "stage": 2,
+      "parameter": "shelf_height",
+      "range": [
+        0.45,
+        0.65
+      ],
+      "advance_when": "success rate >= 0.75 over the last 500 episodes at this stage"
+    },
+    {
+      "stage": 3,
+      "parameter": "shelf_height",
+      "range": [
+        0.45,
+        0.85
+      ],
+      "advance_when": "success rate >= 0.75 over the last 1000 episodes at this stage"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.5
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height",
+      "range": [
+        0.45,
+        0.85
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_offset_x",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_483d91f40bca",
+  "motivating_batch_id": "rb_e39a6f4149bd"
+}

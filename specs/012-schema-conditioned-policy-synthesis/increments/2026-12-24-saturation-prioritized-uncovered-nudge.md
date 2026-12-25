@@ -1,8 +1,52 @@
 # Increment 2026-12-24 — saturation-prioritized uncovered-entity nudge
 
-**Status:** proposed 2026-12-24, not implemented. Same propose/execute split this chain has used
-since 2026-11-09 (2026-12-02, -04, -06, -08, -10, -12, -14, -16, -18, -20, -22) — queued here as an
-increment plus `experiments/queue/2026-12-24.yaml`; a future firing implements §2 and executes §4.
+**Status:** proposed 2026-12-24; implemented and executed 2026-12-25 (§2 implemented in
+`scaffold_loop.py`, §4 live recheck run — outcome **inconclusive**, see §7).
+
+## 7. Live recheck result (2026-12-25, added after §1-6 above were proposed 2026-12-24)
+
+Matched pair of live runs on `dev-a` per §4's method (`stagnation_feedback=True`,
+`stagnation_component_feedback=True`, `show_uncovered_entities=True`, `stagnation_uncovered_nudge=True`
+on **both** arms, differing only in `stagnation_uncovered_nudge_prioritize_saturated`;
+`max_revisions=3`, `episodes_per_batch=4`, `step_budget=60`, `seed=23`, tau=0.0278 read from the
+committed `2026-08-06T13-35-51Z_step5_e3a5ab` calibration run). Run log:
+[`.runs/loop_research/2026-12-25T14-31-06Z_increment-2026-12-24-recheck_7abe06/run.json`](../../../../.runs/loop_research/2026-12-25T14-31-06Z_increment-2026-12-24-recheck_7abe06/run.json).
+
+The prioritized arm **aborted** (`status: aborted_error`) after one completed revision — 2
+scaffolds, `consecutive_structural_diffs=[0.0829]` (above tau), 2 cheap-tier calls, 0 frontier.
+This recheck script did not capture the underlying error text in any committed field — a real gap
+in `increment_2026_12_24_recheck.py`, named here rather than guessed at; a future recheck of this
+or a sibling mechanism should log `result.cost.get("error")` into the committed run record. The
+matched arm completed all 3 revisions — 4 scaffolds, `consecutive_structural_diffs=[0.222, 0.201,
+0.15]` (every value above tau), 4 cheap-tier calls, 1 frontier escalation.
+
+Neither arm's own trajectory had a single stagnant-and-`symbol_set`-flat position
+(`prioritized_positions=[]`, `matched_positions=[]`, `common=[]`). §4's `confirms_if`/`refutes_if`
+both require a position common to *both* arms meeting all four stacked preconditions (stagnant,
+`symbol_set`-flat, an uncovered entity exists, that entity's joint is also saturated in the same
+batch) — this run landed zero positions meeting even the first two, on either arm, so the fourth
+precondition was never reachable. This is **inconclusive**, exactly the category §5 above
+pre-registered as the likely outcome: 2026-12-22's own recheck already found zero common positions
+on its three preconditions; stacking a fourth, independent one can only narrow that window further,
+never widen it, and this run confirms that prediction rather than refuting it.
+
+`run_g1` on the prioritized arm's final scaffold: `passed=True, score=1.0` — no regression.
+`wall_clock_s: 287.29` against `usd_ceiling: 5.0`, `usd_total: 0.0` (local substitute provider).
+
+A real, honestly-reported non-result. The prioritized arm's early abort makes this run weaker
+evidence than 2026-12-22's own live recheck (which at least completed both arms) — named plainly
+rather than re-run with a different seed to try for a cleaner pair, which would be cherry-picking
+against this project's own anti-cheat ethic (increment §4/§5's own standard). No gate/τ/rubric/
+diff-formula code touched by this recheck; `_uncovered_entities`, `structural_diff.py`'s component
+functions, and `symbols.parse_symbol` were all called read-only with their existing signatures.
+
+**Targets:** loop structure — "what feedback it sees" (routine prompt §"Decide what today is";
+loop-contract.md C3). Does not close, and on this run's evidence cannot yet speak to, the residual
+2026-12-22's own increment named on itself (§5): whether naming the *specific* rollout-observed
+joint, rather than the whole unordered uncovered set, changes which entity a model references. A
+cleaner pair of completed live arms, or several seeds, would be needed before this mechanism's own
+confirms_if/refutes_if can be evaluated at all — not attempted here, named as the honest scope limit
+this result leaves for whoever picks this thread up next.
 
 ## 1. Observation (grounded, read-only, no model calls)
 

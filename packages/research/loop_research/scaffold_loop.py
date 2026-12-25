@@ -308,7 +308,21 @@ class ScaffoldLoopConfig:
     name. `False` (the default) leaves `_REVISION_PROMPT`'s formatted text byte-for-byte identical
     to every existing call site; adds zero model calls either way (same C6 pattern as every flag
     above). Does not close the deeper gap that a model can still pick a schema-real but
-    task-irrelevant uncovered entity -- see the increment's own §5."""
+    task-irrelevant uncovered entity -- see the increment's own §5.
+
+    `stagnation_uncovered_nudge_prioritize_saturated` is new (increment 2026-12-24): extends
+    `stagnation_uncovered_nudge` rather than acting as an independent fifth mechanism -- the eager
+    validation below raises if this is `True` while `stagnation_uncovered_nudge` is `False`, since
+    this flag has nothing to attach to without the parent's own `uncovered_nudge` text already
+    being built. When the parent's three preconditions already hold and at least one of this
+    revision's own `batch.joint_saturation` keys (a field R3/C3 already puts in every revision
+    prompt) is also in `uncovered["joint"]`, `uncovered_nudge` gains one further sentence naming
+    those specific joints as rollout-observed, not picked blind. `joint_saturation` is read, never
+    written; no new `RolloutBatch` field, no new state, no new model call. Renders nothing when no
+    uncovered joint happens to be saturated this revision, in which case `uncovered_nudge` is
+    byte-for-byte identical to 2026-12-22's own text. Does not claim a saturated joint is relevant
+    to lift-and-place-to-height specifically, only that it was observed moving during the attempt
+    -- see the increment's own §5."""
 
     max_revisions: int = 8
     episodes_per_batch: int = 64
@@ -326,6 +340,7 @@ class ScaffoldLoopConfig:
     stagnation_feedback: bool = False
     stagnation_component_feedback: bool = False
     stagnation_uncovered_nudge: bool = False
+    stagnation_uncovered_nudge_prioritize_saturated: bool = False
 
 
 @dataclass(frozen=True)
@@ -704,6 +719,15 @@ def run_scaffold_loop(
             "render as a silent no-op."
         )
 
+    if config.stagnation_uncovered_nudge_prioritize_saturated and not config.stagnation_uncovered_nudge:
+        raise ValueError(
+            "stagnation_uncovered_nudge_prioritize_saturated=True has nothing to attach to when "
+            "stagnation_uncovered_nudge is False (increment 2026-12-24): it extends the parent "
+            "flag's own uncovered_nudge text rather than acting as an independent fifth mechanism. "
+            "Failing fast on the nonsensical combination rather than letting it render as a silent "
+            "no-op."
+        )
+
     schema_path = Path(schema_path)
     schema_digest = "sha256:" + hashlib.sha256(schema_path.read_bytes()).hexdigest()
     model, entities = load_model_and_entities(schema_path)
@@ -820,6 +844,23 @@ def run_scaffold_loop(
                         "over swapping between entities this scaffold already references -- that "
                         "would move symbol_set without adding any new schema engagement."
                     )
+                    # Increment 2026-12-24: extends the base uncovered_nudge text with whichever
+                    # uncovered joints this revision's own rollout already drove to a limit --
+                    # `batch` is already bound above (loop-top), `joint_saturation` is already
+                    # rendered elsewhere in the same prompt. Zero new state, zero new model call.
+                    saturated_uncovered_joints = sorted(
+                        set(uncovered.get("joint", [])) & set(batch.joint_saturation)
+                    )
+                    if (
+                        config.stagnation_uncovered_nudge_prioritize_saturated
+                        and saturated_uncovered_joints
+                    ):
+                        uncovered_nudge += (
+                            " Of those, this rollout's own joint_saturation already flagged "
+                            f"{saturated_uncovered_joints} as spending part of the batch at their "
+                            "limit -- that is observed behavior from this attempt, not a name "
+                            "picked blind; prefer one of these over the rest of the uncovered set."
+                        )
                 component_feedback_line = (
                     " Component breakdown of that D: "
                     f"{json.dumps({k: round(v, 4) for k, v in components.items()})}. "

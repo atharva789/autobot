@@ -1489,3 +1489,186 @@ def test_stagnation_uncovered_nudge_adds_zero_model_calls() -> None:
 
     shown, hidden = run(True), run(False)
     assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]
+
+
+# --- increment 2026-12-24: saturation-prioritized uncovered-entity nudge -----------------------
+
+
+def _stub_saturated_batch(joint_saturation: dict, *, batch_id: str) -> "RolloutBatch":
+    from packages.research.loop_research.scaffold import RolloutBatch
+
+    return RolloutBatch(
+        batch_id=batch_id,
+        scaffold_id="sc_stub",
+        episodes=4,
+        step_budget=40,
+        success_rate=0.0,
+        termination_histogram={"timeout": 4},
+        contact_events={},
+        joint_saturation=joint_saturation,
+        seed=0,
+        wall_clock_s=0.01,
+    )
+
+
+def test_stagnation_uncovered_nudge_prioritize_saturated_requires_stagnation_uncovered_nudge() -> None:
+    """Increment 2026-12-24 §2: this flag has nothing to attach to (no base `uncovered_nudge` text)
+    when `stagnation_uncovered_nudge` is `False`, even with every other flag `True` -- must fail
+    fast, before any model call, same pattern as every other eager-validation check in this file."""
+
+    config = ScaffoldLoopConfig(
+        stagnation_uncovered_nudge_prioritize_saturated=True,
+        stagnation_uncovered_nudge=False,
+        stagnation_component_feedback=True,
+        show_uncovered_entities=True,
+        stagnation_feedback=True,
+        stagnation_tau=_TAU,
+    )
+    with patch.object(scaffold_loop, "_invoke", side_effect=AssertionError("must not be called")):
+        with pytest.raises(ValueError, match="stagnation_uncovered_nudge_prioritize_saturated"):
+            run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+
+def test_stagnation_uncovered_nudge_prioritize_saturated_names_the_saturated_joint() -> None:
+    """The fixture leaves every joint uncovered after the tiny-weight-nudge revision (candidate 1
+    still references no `joint.*` symbol, same as the 2026-12-22 positive test). The second
+    `run_batch` call is stubbed to report `j_wrist` -- one of those uncovered joints -- as spending
+    part of the batch at its limit. With the flag on, the resulting nudge must call that joint out
+    by name, on top of (not instead of) 2026-12-22's own base sentence."""
+
+    captured_prompts: list[str] = []
+    calls = [
+        _initial_reply_json(),
+        _revision_reply_json_with_tiny_weight_nudge(),
+        _revision_reply_json(),
+    ]
+    call_count = {"n": 0}
+
+    def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+        call_count["n"] += 1
+        if call_count["n"] == 2:
+            return _stub_saturated_batch({"j_wrist": 0.42}, batch_id=batch_id)
+        return _stub_saturated_batch({}, batch_id=batch_id)
+
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+        config = ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+            stagnation_feedback=True, stagnation_tau=_TAU,
+            stagnation_component_feedback=True, show_uncovered_entities=True,
+            stagnation_uncovered_nudge=True,
+            stagnation_uncovered_nudge_prioritize_saturated=True,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    second_revision_prompt = captured_prompts[2]
+    assert "not yet referenced by any reward term or termination" in second_revision_prompt  # base
+    assert "already flagged ['j_wrist']" in second_revision_prompt
+    assert "prefer one of these over the rest of the uncovered set" in second_revision_prompt
+
+
+def test_stagnation_uncovered_nudge_prioritize_saturated_absent_without_the_flag() -> None:
+    """Same stubbed saturated-and-uncovered joint as the positive test above, but with
+    `stagnation_uncovered_nudge_prioritize_saturated=False` -- the base 2026-12-22 sentence must
+    render exactly as before, with no saturated-joint clause appended."""
+
+    captured_prompts: list[str] = []
+    calls = [
+        _initial_reply_json(),
+        _revision_reply_json_with_tiny_weight_nudge(),
+        _revision_reply_json(),
+    ]
+    call_count = {"n": 0}
+
+    def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+        call_count["n"] += 1
+        if call_count["n"] == 2:
+            return _stub_saturated_batch({"j_wrist": 0.42}, batch_id=batch_id)
+        return _stub_saturated_batch({}, batch_id=batch_id)
+
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+        config = ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+            stagnation_feedback=True, stagnation_tau=_TAU,
+            stagnation_component_feedback=True, show_uncovered_entities=True,
+            stagnation_uncovered_nudge=True,
+            stagnation_uncovered_nudge_prioritize_saturated=False,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    second_revision_prompt = captured_prompts[2]
+    assert "not yet referenced by any reward term or termination" in second_revision_prompt
+    assert "already flagged" not in second_revision_prompt
+
+
+def test_stagnation_uncovered_nudge_prioritize_saturated_renders_nothing_when_no_uncovered_joint_is_saturated() -> None:
+    """The flag degrades to a no-op (increment §2) when `joint_saturation` is empty, i.e. no
+    uncovered joint happened to saturate this revision -- the exact case the increment's own §5
+    names as the common one. Text must be byte-for-byte identical to the flag being off."""
+
+    def run(prioritize: bool) -> tuple[scaffold_loop.ScaffoldLoopResult, list[str]]:
+        captured_prompts: list[str] = []
+        calls = [
+            _initial_reply_json(),
+            _revision_reply_json_with_tiny_weight_nudge(),
+            _revision_reply_json(),
+        ]
+
+        def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+            return _stub_saturated_batch({}, batch_id=batch_id)  # no joint ever saturates
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+            captured_prompts.append(prompt), json.dumps(calls.pop(0))
+        )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+            config = ScaffoldLoopConfig(
+                max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+                stagnation_feedback=True, stagnation_tau=_TAU,
+                stagnation_component_feedback=True, show_uncovered_entities=True,
+                stagnation_uncovered_nudge=True,
+                stagnation_uncovered_nudge_prioritize_saturated=prioritize,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config), captured_prompts
+
+    off_result, off_prompts = run(False)
+    on_result, on_prompts = run(True)
+
+    assert off_result.status == on_result.status == "completed"
+    assert off_prompts[2] == on_prompts[2]
+
+
+def test_stagnation_uncovered_nudge_prioritize_saturated_adds_zero_model_calls() -> None:
+    """Mirrors every prior flag in this chain's own cost proof: fattens the existing revision
+    prompt, never adds a call, flag on or off, saturated joint present or not."""
+
+    def run(prioritize: bool) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [
+            _initial_reply_json(),
+            _revision_reply_json_with_tiny_weight_nudge(),
+            _revision_reply_json(),
+        ]
+        call_count = {"n": 0}
+
+        def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+            call_count["n"] += 1
+            if call_count["n"] == 2:
+                return _stub_saturated_batch({"j_wrist": 0.42}, batch_id=batch_id)
+            return _stub_saturated_batch({}, batch_id=batch_id)
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))), \
+                patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+            config = ScaffoldLoopConfig(
+                max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+                stagnation_feedback=True, stagnation_tau=_TAU,
+                stagnation_component_feedback=True, show_uncovered_entities=True,
+                stagnation_uncovered_nudge=True,
+                stagnation_uncovered_nudge_prioritize_saturated=prioritize,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    shown, hidden = run(True), run(False)
+    assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]
