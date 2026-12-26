@@ -1672,3 +1672,111 @@ def test_stagnation_uncovered_nudge_prioritize_saturated_adds_zero_model_calls()
 
     shown, hidden = run(True), run(False)
     assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]
+
+
+def _stub_reward_batch(mean_reward: float, breakdown: dict, *, batch_id: str) -> "RolloutBatch":
+    from packages.research.loop_research.scaffold import RolloutBatch
+
+    return RolloutBatch(
+        batch_id=batch_id,
+        scaffold_id="sc_stub",
+        episodes=4,
+        step_budget=40,
+        success_rate=0.0,
+        termination_histogram={"timeout": 4},
+        contact_events={},
+        joint_saturation={},
+        seed=0,
+        wall_clock_s=0.01,
+        mean_reward=mean_reward,
+        mean_reward_breakdown=breakdown,
+    )
+
+
+def test_show_reward_feedback_renders_mean_and_breakdown_when_set() -> None:
+    """Increment 2026-12-26: an independent mechanism, not nested under any `stagnation_*` flag --
+    needs only `batch`, always in scope by the second revision's prompt, exactly like
+    `show_uncovered_entities`."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json()]
+
+    def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+        return _stub_reward_batch(
+            -0.1234, {"progress__payload_center": -0.08, "contact__s_touch_left": -0.0434},
+            batch_id=batch_id,
+        )
+
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+        config = ScaffoldLoopConfig(
+            max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0,
+            show_reward_feedback=True,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    revision_prompt = captured_prompts[1]
+    assert "reward_feedback" in revision_prompt
+    assert "mean_total=-0.1234" in revision_prompt
+    assert '"progress__payload_center": -0.08' in revision_prompt
+    assert '"contact__s_touch_left": -0.0434' in revision_prompt
+    assert "never used to choose actions" in revision_prompt
+
+
+def test_show_reward_feedback_absent_without_the_flag() -> None:
+    """`False` (the default) must leave `_REVISION_PROMPT` byte-for-byte identical to every
+    existing call site -- same stub batch, only the flag differs."""
+
+    def run(show: bool) -> tuple[scaffold_loop.ScaffoldLoopResult, list[str]]:
+        captured_prompts: list[str] = []
+        calls = [_initial_reply_json(), _revision_reply_json()]
+
+        def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+            return _stub_reward_batch(-0.1234, {"progress__payload_center": -0.08}, batch_id=batch_id)
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+            captured_prompts.append(prompt), json.dumps(calls.pop(0))
+        )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+            config = ScaffoldLoopConfig(
+                max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0,
+                show_reward_feedback=show,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config), captured_prompts
+
+    off_result, off_prompts = run(False)
+    assert off_result.status == "completed"
+    assert "reward_feedback" not in off_prompts[1]
+
+    on_result, on_prompts = run(True)
+    assert off_prompts[1] != on_prompts[1]
+    # The only difference between the two prompts is the reward_feedback bullet itself.
+    assert off_prompts[1] == on_prompts[1].replace(
+        "\n- reward_feedback (mean per-step value of this scaffold's own reward terms over the "
+        "batch, never used to choose actions -- diagnostic only, not a training signal): "
+        'mean_total=-0.1234, by_term={"progress__payload_center": -0.08}',
+        "",
+    )
+
+
+def test_show_reward_feedback_adds_zero_model_calls() -> None:
+    """Mirrors every prior flag in this chain's own cost proof: fattens the existing revision
+    prompt, never adds a call, flag on or off."""
+
+    def run(show: bool) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json()]
+
+        def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+            return _stub_reward_batch(-0.1234, {"progress__payload_center": -0.08}, batch_id=batch_id)
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))), \
+                patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+            config = ScaffoldLoopConfig(
+                max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0,
+                show_reward_feedback=show,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    shown, hidden = run(True), run(False)
+    assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]

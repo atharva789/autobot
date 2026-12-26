@@ -56,18 +56,30 @@ def run_episode(
     *,
     max_steps: int,
     constants: Mapping[str, float],
-) -> tuple[str, dict[str, int], dict[str, float]]:
-    """Returns (termination_cause, contact_events, per-joint fraction-of-steps-at-limit)."""
+) -> tuple[str, dict[str, int], dict[str, float], float, dict[str, float]]:
+    """Returns (termination_cause, contact_events, per-joint fraction-of-steps-at-limit,
+    mean_step_reward, mean_reward_breakdown).
+
+    `compiled.step` has always returned `StepOutcome.reward`/`.reward_breakdown` (the scaffold's
+    own compiled reward terms, evaluated every step); this function previously discarded both
+    (increment 2026-12-26). `mean_step_reward` and each breakdown entry are per-step means over
+    the episode's actual length (`steps_taken`), matching `joint_saturation`'s own
+    fraction-of-steps convention rather than a length-dependent total."""
 
     compiled.reset()
     limited = _limited_joint_names(compiled.model)
     at_limit = {name: 0 for name in limited}
     contacts: dict[str, int] = {}
+    reward_total = 0.0
+    breakdown_totals: dict[str, float] = {}
     cause = "timeout"
 
     for step in range(max_steps):
         ctrl = policy(constants, step)
         outcome = compiled.step(np.asarray(ctrl, dtype=float), constants)
+        reward_total += outcome.reward
+        for name, value in outcome.reward_breakdown.items():
+            breakdown_totals[name] = breakdown_totals.get(name, 0.0) + value
         for key, count in outcome.contacts.items():
             contacts[key] = contacts.get(key, 0) + count
         for name in limited:
@@ -83,7 +95,9 @@ def run_episode(
         steps_taken = max_steps
 
     saturation = {name: at_limit[name] / steps_taken for name in limited}
-    return cause, contacts, saturation
+    mean_step_reward = reward_total / steps_taken
+    mean_reward_breakdown = {name: total / steps_taken for name, total in breakdown_totals.items()}
+    return cause, contacts, saturation, mean_step_reward, mean_reward_breakdown
 
 
 def run_batch(
@@ -101,12 +115,14 @@ def run_batch(
     histogram: dict[str, int] = {}
     contact_totals: dict[str, int] = {}
     saturation_totals: dict[str, list[float]] = {}
+    reward_totals: list[float] = []
+    breakdown_totals: dict[str, list[float]] = {}
     started = time.perf_counter()
 
     for _ in range(episodes):
         compiled = compiled_factory()
         constants = sample_constants(scaffold, rng)
-        cause, contacts, saturation = run_episode(
+        cause, contacts, saturation, mean_step_reward, mean_reward_breakdown = run_episode(
             compiled, policy, max_steps=max_steps, constants=constants
         )
         histogram[cause] = histogram.get(cause, 0) + 1
@@ -114,11 +130,18 @@ def run_batch(
             contact_totals[key] = contact_totals.get(key, 0) + count
         for name, frac in saturation.items():
             saturation_totals.setdefault(name, []).append(frac)
+        reward_totals.append(mean_step_reward)
+        for name, value in mean_reward_breakdown.items():
+            breakdown_totals.setdefault(name, []).append(value)
 
     wall_clock_s = time.perf_counter() - started
     success_rate = histogram.get("success", 0) / episodes
     joint_saturation = {
         name: sum(fracs) / len(fracs) for name, fracs in saturation_totals.items()
+    }
+    mean_reward = sum(reward_totals) / len(reward_totals)
+    mean_reward_breakdown = {
+        name: sum(values) / len(values) for name, values in breakdown_totals.items()
     }
 
     return RolloutBatch(
@@ -130,6 +153,8 @@ def run_batch(
         termination_histogram=histogram,
         contact_events=contact_totals,
         joint_saturation=joint_saturation,
+        mean_reward=mean_reward,
+        mean_reward_breakdown=mean_reward_breakdown,
         seed=seed,
         wall_clock_s=wall_clock_s,
     )

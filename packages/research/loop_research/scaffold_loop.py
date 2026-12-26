@@ -322,7 +322,24 @@ class ScaffoldLoopConfig:
     uncovered joint happens to be saturated this revision, in which case `uncovered_nudge` is
     byte-for-byte identical to 2026-12-22's own text. Does not claim a saturated joint is relevant
     to lift-and-place-to-height specifically, only that it was observed moving during the attempt
-    -- see the increment's own §5."""
+    -- see the increment's own §5.
+
+    `show_reward_feedback` is new (increment 2026-12-26): an independent mechanism, not nested
+    under any `stagnation_*` flag -- it needs only `batch` (`RolloutBatch.mean_reward`/
+    `.mean_reward_breakdown`, increment 2026-12-26), already in scope whenever `current is not
+    None`, exactly like `show_uncovered_entities`. `mujoco_compiler.py`'s `CompiledScaffold.step`
+    has always computed `StepOutcome.reward`/`.reward_breakdown` from the scaffold's own compiled
+    reward terms every step; `rollout.py` previously discarded both unread (grep-verified: no call
+    site anywhere in this repo read either field before this increment). This flag surfaces the
+    already-computed, previously-thrown-away per-step mean reward (and its per-term breakdown) as
+    one more structured-evidence bullet in `_REVISION_PROMPT`, alongside termination_histogram/
+    contact_events/joint_saturation -- diagnostic only, exactly like those three: nothing in this
+    repo chooses actions by this reward (`_random_probe_policy` is schema-agnostic uniform noise,
+    unaffected by this flag), so this mechanism cannot and does not claim the loop now "trains"
+    against its own reward; it only lets the model SEE whether its own weights and expressions are
+    producing sane, non-degenerate magnitudes. `False` (the default) leaves `_REVISION_PROMPT`'s
+    formatted text byte-for-byte identical to every existing call site; adds zero model calls
+    either way (same C6 pattern as every flag above)."""
 
     max_revisions: int = 8
     episodes_per_batch: int = 64
@@ -341,6 +358,7 @@ class ScaffoldLoopConfig:
     stagnation_component_feedback: bool = False
     stagnation_uncovered_nudge: bool = False
     stagnation_uncovered_nudge_prioritize_saturated: bool = False
+    show_reward_feedback: bool = False
 
 
 @dataclass(frozen=True)
@@ -438,7 +456,7 @@ being asked to revise it:
 - contact_events: {contact_events}
 - joint_saturation (fraction of steps each limited joint spent at its limit): {joint_saturation}
 - success_rate (context only -- do not revise from this number alone; the histogram above is why
-  it is what it is): {success_rate}{uncovered_entities_line}{stagnation_feedback_line}{component_feedback_line}
+  it is what it is): {success_rate}{reward_feedback_line}{uncovered_entities_line}{stagnation_feedback_line}{component_feedback_line}
 
 Return ONE JSON object, no prose, no code fences, with exactly these keys:
 - "diagnosis": one or two sentences on what the evidence above indicates is going wrong or right.
@@ -779,6 +797,17 @@ def run_scaffold_loop(
             )
         else:
             batch = batches[-1]
+            # Increment 2026-12-26: computed unconditionally (cheap, no model call, pure read of
+            # fields run_batch already populates) so the line is available either way; only
+            # rendered into the prompt when the flag is on, below.
+            reward_feedback_line = (
+                "\n- reward_feedback (mean per-step value of this scaffold's own reward terms "
+                "over the batch, never used to choose actions -- diagnostic only, not a training "
+                f"signal): mean_total={batch.mean_reward:.4f}, by_term="
+                f"{json.dumps({k: round(v, 4) for k, v in batch.mean_reward_breakdown.items()})}"
+                if config.show_reward_feedback
+                else ""
+            )
             # Increment 2026-12-16: computed unconditionally (cheap, no model call) so the line is
             # available either way; only rendered into the prompt when the flag is on, below.
             uncovered = _uncovered_entities(current, entities)
@@ -886,6 +915,7 @@ def run_scaffold_loop(
                 contact_events=json.dumps(dict(batch.contact_events)),
                 joint_saturation=json.dumps({k: round(v, 3) for k, v in batch.joint_saturation.items()}),
                 success_rate=round(batch.success_rate, 3),
+                reward_feedback_line=reward_feedback_line,
                 uncovered_entities_line=uncovered_entities_line,
                 stagnation_feedback_line=stagnation_feedback_line,
                 component_feedback_line=component_feedback_line,

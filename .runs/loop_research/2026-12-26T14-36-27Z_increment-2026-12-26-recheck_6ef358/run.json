@@ -1,0 +1,261 @@
+{
+  "run_id": "2026-12-26T14-36-27Z_increment-2026-12-26-recheck_6ef358",
+  "git_sha": "972ccc861cb239b7e1b25e1711f177f185ec50ce",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_ee9064f8db90",
+    "sc_99bfa8db29e7",
+    "sc_c130f5d0d4b3",
+    "sc_dede10d20f77",
+    "sc_75014152ef7a",
+    "sc_5ed05aebf7a1",
+    "sc_c9cc5356df78",
+    "sc_01feea8e534f"
+  ],
+  "batches": [
+    "rb_ef031e5593f4",
+    "rb_5f3162fbbbb7",
+    "rb_79267b1824ae",
+    "rb_86e861b9a752",
+    "rb_007ca9135816",
+    "rb_ad5f12dd8fdb"
+  ],
+  "gates": [
+    {
+      "gate": "G1",
+      "scaffold_id": "sc_dede10d20f77",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 35,
+        "total": 35,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "show_reward_feedback_arm": {
+        "cheap": 4,
+        "frontier": 0
+      },
+      "matched_arm": {
+        "cheap": 4,
+        "frontier": 1
+      }
+    },
+    "wall_clock_s": 277.46,
+    "note": "local claude-code/haiku+sonnet substitute provider (routines/registry.md 'Local substitute mode'); this project's own cost accounting reports usd_total=0.0 for this provider."
+  },
+  "replay": {
+    "loop": "scaffold_v1",
+    "task_text": "lift the payload to shelf height",
+    "cheap_model": "claude-code/haiku",
+    "frontier_model": "claude-code/sonnet",
+    "shared_config": {
+      "max_revisions": 3,
+      "episodes_per_batch": 4,
+      "step_budget": 60,
+      "seed": 23
+    },
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b"
+  },
+  "manifest_path": null,
+  "control": {
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-12-26-reward-feedback-surfaced.md",
+    "queue_manifest": "experiments/queue/2026-12-26.yaml",
+    "show_reward_feedback_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "status": "completed",
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 0
+      }
+    },
+    "matched_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "status": "completed",
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 1
+      }
+    },
+    "per_revision_checks": [
+      {
+        "revision": 1,
+        "mean_reward": -2.1291,
+        "mean_reward_breakdown": {
+          "progress__payload_center": 0.09,
+          "alignment__payload_center": -0.075,
+          "contact__grip_center": -0.395,
+          "contact__s_touch_left": 0.0,
+          "effort__m_shoulder": -0.0308,
+          "smoothness__j_elbow": -1.7183,
+          "safety__j_base_yaw": 0.0,
+          "bonus__shelf_target": 0.0
+        },
+        "numerals_checked": {
+          "mean_total": "-2.1291",
+          "term:progress__payload_center": "0.09",
+          "term:alignment__payload_center": "-0.075",
+          "term:contact__grip_center": "-0.395",
+          "term:contact__s_touch_left": "0.0",
+          "term:effort__m_shoulder": "-0.0308",
+          "term:smoothness__j_elbow": "-1.7183",
+          "term:safety__j_base_yaw": "0.0",
+          "term:bonus__shelf_target": "0.0"
+        },
+        "shown_diagnosis": "All 4 episodes ended with payload_dropped and no contact events, and s_touch_left averages 0, so the grasp never forms and the payload falls. The smoothness__j_elbow term (mean -1.72) dwarfs progress__payload_center (+0.09), so the velocity penalty likely suppresses the motion needed to close the grip, and nothing rewards finger closure once grip_center is near the payload.",
+        "hidden_diagnosis": "All four episodes ended with payload_dropped, and contact occurred only on the right pad (2_pad_right: 3) while the sole touch sensor, s_touch_left, is on the left fingertip, so the contact reward cannot see the grasp that is actually happening. Finger joints are barely saturated (at most 0.022), so the failure is grip retention rather than actuator limits, and the progress term currently rewards height gain even when the grip_center site is not holding the payload.",
+        "shown_hits": [
+          "term:progress__payload_center"
+        ],
+        "hidden_hits": [],
+        "confirmed_at_this_revision": true
+      },
+      {
+        "revision": 2,
+        "mean_reward": -0.5363,
+        "mean_reward_breakdown": {
+          "progress__payload_center": 0.09,
+          "alignment__payload_center": -0.075,
+          "contact__grip_center": -0.395,
+          "contact__s_touch_left": 0.0,
+          "contact__j_finger_left": 0.0,
+          "effort__m_shoulder": -0.0276,
+          "smoothness__j_elbow": -0.1287,
+          "safety__j_base_yaw": 0.0,
+          "bonus__shelf_target": 0.0
+        },
+        "numerals_checked": {
+          "mean_total": "-0.5363",
+          "term:progress__payload_center": "0.09",
+          "term:alignment__payload_center": "-0.075",
+          "term:contact__grip_center": "-0.395",
+          "term:contact__s_touch_left": "0.0",
+          "term:contact__j_finger_left": "0.0",
+          "term:effort__m_shoulder": "-0.0276",
+          "term:smoothness__j_elbow": "-0.1287",
+          "term:safety__j_base_yaw": "0.0",
+          "term:bonus__shelf_target": "0.0"
+        },
+        "shown_diagnosis": "All four episodes end with payload_dropped and contact_events is empty, while contact__grip_center averages -0.395, which implies a grip-to-payload L1 distance of about 0.79 m. The gripper never reaches the payload, so the finger-closure term (gated to within 0.05 m) stays at 0.0, and the smoothness__j_elbow velocity penalty (-0.129) still outweighs the progress signal (+0.09).",
+        "hidden_diagnosis": "All 4 episodes ended in payload_dropped, and both recorded contact types name only the right pad, which suggests the policy touches the payload from one side without securing a two-sided grasp. The existing progress gate checks only grip_center proximity, so it can pay out without any grip, while finger saturation is low (at most 0.043) and does not point to a joint-limit problem.",
+        "shown_hits": [
+          "term:progress__payload_center",
+          "term:contact__grip_center"
+        ],
+        "hidden_hits": [],
+        "confirmed_at_this_revision": true
+      },
+      {
+        "revision": 3,
+        "mean_reward": -0.4631,
+        "mean_reward_breakdown": {
+          "progress__payload_center": 0.09,
+          "alignment__payload_center": -0.075,
+          "contact__grip_center": -0.395,
+          "contact__s_touch_left": 0.0,
+          "contact__j_finger_left": 0.0,
+          "effort__m_shoulder": -0.0328,
+          "smoothness__j_elbow": -0.0503,
+          "safety__j_base_yaw": 0.0,
+          "bonus__shelf_target": 0.0
+        },
+        "numerals_checked": {
+          "mean_total": "-0.4631",
+          "term:progress__payload_center": "0.09",
+          "term:alignment__payload_center": "-0.075",
+          "term:contact__grip_center": "-0.395",
+          "term:contact__s_touch_left": "0.0",
+          "term:contact__j_finger_left": "0.0",
+          "term:effort__m_shoulder": "-0.0328",
+          "term:smoothness__j_elbow": "-0.0503",
+          "term:safety__j_base_yaw": "0.0",
+          "term:bonus__shelf_target": "0.0"
+        },
+        "shown_diagnosis": "All 4 episodes ended with payload_dropped and no contact events, while the grip stayed about 0.79 m (L1) from the payload, so the payload falls away before the gripper reaches it. Per-step reward is net negative (mean -0.46) and the drop termination carries no penalty, so dropping the payload is a cheap way to end the negative accrual.",
+        "hidden_diagnosis": "All four episodes ended with payload_dropped even though the evidence records 6 two-pad contacts involving the left pad, so the left pad was touching the payload and the grasp still failed to hold it. Arm joints barely saturated (0.0) and finger saturation was small (0.011 and 0.022), so actuator limits do not appear to be the bottleneck. The revision therefore drops the premise that the left pad was absent, restores the contact weight to 0.2, and adds a payload-height progress term so the policy gets gradient for lifting before the grasp fails.",
+        "shown_hits": [],
+        "hidden_hits": [],
+        "confirmed_at_this_revision": false
+      }
+    ],
+    "captured_diagnoses": {
+      "show_reward_feedback_arm": [
+        {
+          "next_revision": 1,
+          "diagnosis": "All 4 episodes ended with payload_dropped and no contact events, and s_touch_left averages 0, so the grasp never forms and the payload falls. The smoothness__j_elbow term (mean -1.72) dwarfs progress__payload_center (+0.09), so the velocity penalty likely suppresses the motion needed to close the grip, and nothing rewards finger closure once grip_center is near the payload."
+        },
+        {
+          "next_revision": 2,
+          "diagnosis": "All four episodes end with payload_dropped and contact_events is empty, while contact__grip_center averages -0.395, which implies a grip-to-payload L1 distance of about 0.79 m. The gripper never reaches the payload, so the finger-closure term (gated to within 0.05 m) stays at 0.0, and the smoothness__j_elbow velocity penalty (-0.129) still outweighs the progress signal (+0.09)."
+        },
+        {
+          "next_revision": 3,
+          "diagnosis": "All 4 episodes ended with payload_dropped and no contact events, while the grip stayed about 0.79 m (L1) from the payload, so the payload falls away before the gripper reaches it. Per-step reward is net negative (mean -0.46) and the drop termination carries no penalty, so dropping the payload is a cheap way to end the negative accrual."
+        }
+      ],
+      "matched_arm": [
+        {
+          "next_revision": 1,
+          "diagnosis": "All four episodes ended with payload_dropped, and contact occurred only on the right pad (2_pad_right: 3) while the sole touch sensor, s_touch_left, is on the left fingertip, so the contact reward cannot see the grasp that is actually happening. Finger joints are barely saturated (at most 0.022), so the failure is grip retention rather than actuator limits, and the progress term currently rewards height gain even when the grip_center site is not holding the payload."
+        },
+        {
+          "next_revision": 2,
+          "diagnosis": "All 4 episodes ended with payload_dropped, and contact was recorded only on the right pad (21 events per episode). The sole contact sensor, s_touch_left, cannot see right-pad contact, and grip_center proximity can be satisfied geometrically without the right pad actually holding the payload, so the reward gives no signal about the grasp side that is carrying the load. The scaffold cannot fix this numerically, so the revision keeps the terms unchanged and flags the schema gap."
+        },
+        {
+          "next_revision": 2,
+          "diagnosis": "All 4 episodes ended in payload_dropped, and both recorded contact types name only the right pad, which suggests the policy touches the payload from one side without securing a two-sided grasp. The existing progress gate checks only grip_center proximity, so it can pay out without any grip, while finger saturation is low (at most 0.043) and does not point to a joint-limit problem."
+        },
+        {
+          "next_revision": 3,
+          "diagnosis": "All four episodes ended with payload_dropped even though the evidence records 6 two-pad contacts involving the left pad, so the left pad was touching the payload and the grasp still failed to hold it. Arm joints barely saturated (0.0) and finger saturation was small (0.011 and 0.022), so actuator limits do not appear to be the bottleneck. The revision therefore drops the premise that the left pad was absent, restores the contact weight to 0.2, and adds a payload-height progress term so the policy gets gradient for lifting before the grasp fails."
+        }
+      ]
+    },
+    "g1_on_final_show_reward_feedback_scaffold": {
+      "gate": "G1",
+      "scaffold_id": "sc_dede10d20f77",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 35,
+        "total": 35,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    },
+    "confirms_if_met": true,
+    "refutes_if_met": false,
+    "outcome": "confirms_if",
+    "outcome_detail": "At revision(s) [1, 2], the show_reward_feedback=True arm's own diagnosis text contained a numeral matching that revision's mean_reward or mean_reward_breakdown that the matched (False) arm's corresponding diagnosis did not. per_revision_checks=[{'revision': 1, 'mean_reward': -2.1291, 'mean_reward_breakdown': {'progress__payload_center': 0.09, 'alignment__payload_center': -0.075, 'contact__grip_center': -0.395, 'contact__s_touch_left': 0.0, 'effort__m_shoulder': -0.0308, 'smoothness__j_elbow': -1.7183, 'safety__j_base_yaw': 0.0, 'bonus__shelf_target': 0.0}, 'numerals_checked': {'mean_total': '-2.1291', 'term:progress__payload_center': '0.09', 'term:alignment__payload_center': '-0.075', 'term:contact__grip_center': '-0.395', 'term:contact__s_touch_left': '0.0', 'term:effort__m_shoulder': '-0.0308', 'term:smoothness__j_elbow': '-1.7183', 'term:safety__j_base_yaw': '0.0', 'term:bonus__shelf_target': '0.0'}, 'shown_diagnosis': 'All 4 episodes ended with payload_dropped and no contact events, and s_touch_left averages 0, so the grasp never forms and the payload falls. The smoothness__j_elbow term (mean -1.72) dwarfs progress__payload_center (+0.09), so the velocity penalty likely suppresses the motion needed to close the grip, and nothing rewards finger closure once grip_center is near the payload.', 'hidden_diagnosis': 'All four episodes ended with payload_dropped, and contact occurred only on the right pad (2_pad_right: 3) while the sole touch sensor, s_touch_left, is on the left fingertip, so the contact reward cannot see the grasp that is actually happening. Finger joints are barely saturated (at most 0.022), so the failure is grip retention rather than actuator limits, and the progress term currently rewards height gain even when the grip_center site is not holding the payload.', 'shown_hits': ['term:progress__payload_center'], 'hidden_hits': [], 'confirmed_at_this_revision': True}, {'revision': 2, 'mean_reward': -0.5363, 'mean_reward_breakdown': {'progress__payload_center': 0.09, 'alignment__payload_center': -0.075, 'contact__grip_center': -0.395, 'contact__s_touch_left': 0.0, 'contact__j_finger_left': 0.0, 'effort__m_shoulder': -0.0276, 'smoothness__j_elbow': -0.1287, 'safety__j_base_yaw': 0.0, 'bonus__shelf_target': 0.0}, 'numerals_checked': {'mean_total': '-0.5363', 'term:progress__payload_center': '0.09', 'term:alignment__payload_center': '-0.075', 'term:contact__grip_center': '-0.395', 'term:contact__s_touch_left': '0.0', 'term:contact__j_finger_left': '0.0', 'term:effort__m_shoulder': '-0.0276', 'term:smoothness__j_elbow': '-0.1287', 'term:safety__j_base_yaw': '0.0', 'term:bonus__shelf_target': '0.0'}, 'shown_diagnosis': 'All four episodes end with payload_dropped and contact_events is empty, while contact__grip_center averages -0.395, which implies a grip-to-payload L1 distance of about 0.79 m. The gripper never reaches the payload, so the finger-closure term (gated to within 0.05 m) stays at 0.0, and the smoothness__j_elbow velocity penalty (-0.129) still outweighs the progress signal (+0.09).', 'hidden_diagnosis': 'All 4 episodes ended in payload_dropped, and both recorded contact types name only the right pad, which suggests the policy touches the payload from one side without securing a two-sided grasp. The existing progress gate checks only grip_center proximity, so it can pay out without any grip, while finger saturation is low (at most 0.043) and does not point to a joint-limit problem.', 'shown_hits': ['term:progress__payload_center', 'term:contact__grip_center'], 'hidden_hits': [], 'confirmed_at_this_revision': True}, {'revision': 3, 'mean_reward': -0.4631, 'mean_reward_breakdown': {'progress__payload_center': 0.09, 'alignment__payload_center': -0.075, 'contact__grip_center': -0.395, 'contact__s_touch_left': 0.0, 'contact__j_finger_left': 0.0, 'effort__m_shoulder': -0.0328, 'smoothness__j_elbow': -0.0503, 'safety__j_base_yaw': 0.0, 'bonus__shelf_target': 0.0}, 'numerals_checked': {'mean_total': '-0.4631', 'term:progress__payload_center': '0.09', 'term:alignment__payload_center': '-0.075', 'term:contact__grip_center': '-0.395', 'term:contact__s_touch_left': '0.0', 'term:contact__j_finger_left': '0.0', 'term:effort__m_shoulder': '-0.0328', 'term:smoothness__j_elbow': '-0.0503', 'term:safety__j_base_yaw': '0.0', 'term:bonus__shelf_target': '0.0'}, 'shown_diagnosis': 'All 4 episodes ended with payload_dropped and no contact events, while the grip stayed about 0.79 m (L1) from the payload, so the payload falls away before the gripper reaches it. Per-step reward is net negative (mean -0.46) and the drop termination carries no penalty, so dropping the payload is a cheap way to end the negative accrual.', 'hidden_diagnosis': 'All four episodes ended with payload_dropped even though the evidence records 6 two-pad contacts involving the left pad, so the left pad was touching the payload and the grasp still failed to hold it. Arm joints barely saturated (0.0) and finger saturation was small (0.011 and 0.022), so actuator limits do not appear to be the bottleneck. The revision therefore drops the premise that the left pad was absent, restores the contact weight to 0.2, and adds a payload-height progress term so the policy gets gradient for lifting before the grasp fails.', 'shown_hits': [], 'hidden_hits': [], 'confirmed_at_this_revision': False}]. G1 did not regress on the True arm's final scaffold (passed=True).",
+    "note": "single-dimension recheck of ScaffoldLoopConfig.show_reward_feedback only (every other flag at its default on both arms); no gate threshold, tau derivation, diff formula, or rubric criterion edited."
+  }
+}

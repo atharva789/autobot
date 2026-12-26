@@ -126,7 +126,17 @@ def scaffold_from_dict(raw: Mapping[str, Any]) -> TrainingScaffold:
 
 @dataclass(frozen=True)
 class RolloutBatch:
-    """What the simulator returns. R3 forbids collapsing this to a scalar."""
+    """What the simulator returns. R3 forbids collapsing this to a scalar.
+
+    `mean_reward`/`mean_reward_breakdown` are new (increment 2026-12-26): the mean per-step
+    reward (and its per-term breakdown) the scaffold's own compiled reward terms produced over
+    the batch. `mujoco_compiler.py`'s `CompiledScaffold.step` has always computed this
+    (`StepOutcome.reward`/`.reward_breakdown`, lines 182-193); `rollout.py` previously destructured
+    only `.contacts`/`.done`/`.cause` from every `StepOutcome` and discarded `.reward`/
+    `.reward_breakdown` unread (grep-verified: no call site anywhere in the repo read either field
+    before this increment, other than one finiteness assertion in
+    `tests/test_loop_research_step2.py`). Defaulted so every pre-existing construction site
+    (`fake_run_batch` stubs in tests) keeps working unchanged."""
 
     batch_id: str
     scaffold_id: str
@@ -139,6 +149,8 @@ class RolloutBatch:
     seed: int
     wall_clock_s: float
     trace_uri: str | None = None
+    mean_reward: float = 0.0
+    mean_reward_breakdown: Mapping[str, float] = field(default_factory=dict)
 
 
 GateName = Literal["G1", "G2", "G3", "G4"]
