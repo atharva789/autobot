@@ -1,0 +1,88 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2026-12-20-component-targeted-stagnation-feedback.md
+# for whichever runner picks this up first: the compute plane (once OPENAI_API_KEY exists,
+# routines/budget-log.md) or a future local-substitute firing (routines/registry.md "Local
+# substitute mode"). Nothing in this repo currently auto-executes a queued manifest's described
+# change — this is a recorded intent for a human or a future firing to act on, not a self-running
+# job today.
+purpose: research-proposal
+created: 2026-12-20
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-20-component-targeted-stagnation-feedback.md
+targets_gate: none directly — targets the cheat-resistance gap 2026-12-18's own increment flagged
+  on itself (§6, scored 3/5), one level below G2/G3 (loop-contract.md C3); direct follow-on to the
+  executed, confirmed 2026-12-18 stagnation-feedback mechanism, not a new independent proposal
+tau_source: .runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json
+tau: 0.0278
+motivating_run: .runs/loop_research/2026-12-19T14-20-04Z_increment-2026-12-18-recheck_9b5f15/run.json
+motivating_observation: >
+  2026-12-18's stagnation_feedback mechanism (confirmed 2026-12-19, outcome confirms_if) tells a
+  model, when its own last edit measured below tau under structural_diff(), only the aggregate D
+  and an instruction to "make a larger change" -- never which of the four weighted components
+  (term_names 0.40, symbol_set 0.25, termination_causes 0.20, weight_distance 0.15) actually failed
+  to move. The 2026-12-19 recheck's one observed stagnant position happened to resolve favorably
+  (symbol_set led the increase, 0.35 over term_names' 0.25, with termination_causes/weight_distance
+  flat at 0.0), but 2026-12-18's own section 6 named this as exposed to luck before the result was
+  in: nothing in the feedback line itself steers the model toward the components that matter for
+  genuine schema-conditioning rather than the two cheapest to move cosmetically. This manifest
+  proposes computing that same four-component breakdown inside the loop itself (scaffold_loop.py
+  already has scaffolds[-2]/scaffolds[-1] for free) and naming the specific flat component(s) in
+  the revision prompt, rather than leaving the model to infer what "larger" means.
+change:
+  file: packages/research/loop_research/scaffold_loop.py
+  status: not yet implemented
+  description: >
+    New opt-in ScaffoldLoopConfig field `stagnation_component_feedback: bool = False`, requiring
+    `stagnation_feedback=True` to have any effect (eager validation extended, same fail-fast
+    pattern as the existing tau-required check). When both are True and own_diff < stagnation_tau,
+    the revision prompt's stagnation notice gains one more sentence: the four-component breakdown
+    (term_names/symbol_set/termination_causes/weight_distance, via structural_diff.py's own
+    existing public functions -- no new metric) and, if any component is exactly 0.0, which one(s)
+    did not move at all. False (default) is byte-for-byte identical to current behavior. No
+    gate/tau/diff-formula/contract file touched; structural_diff.py is read-only.
+method: >
+  Matched pair of live runs on dev-a, stagnation_feedback=True on both arms, differing only in
+  stagnation_component_feedback, same max_revisions/episodes_per_batch/step_budget/seed shape as
+  2026-12-18's own recheck for comparability, tau read from the committed calibration run (never a
+  second hand-typed 0.0278). At a revision index flagged stagnant in each arm's own trajectory,
+  compare the four-component breakdown of that arm's own next-revision diff against the matched
+  arm's breakdown at its own corresponding stagnant position -- a comparison of which components
+  move, not of the aggregate D (already settled by 2026-12-18/19).
+confirms_if: >
+  The component-feedback arm's post-stagnation revision moves symbol_set and/or termination_causes
+  at least as much as the matched arm does at its own stagnant position, AND the ratio of
+  (symbol_set + termination_causes) to (term_names + weight_distance) movement is higher in the
+  component-feedback arm than in the matched arm.
+refutes_if: >
+  The component breakdown line does not change the distribution of which components move relative
+  to the matched arm -- naming the flat component(s) produces no different mix of change than the
+  generic "make it bigger" instruction alone, meaning the real bottleneck is elsewhere (most likely
+  that the revision prompt never explains how to change a termination cause or symbol set, only
+  that it should).
+cost_estimate_usd: 0.0
+status: executed
+executed: 2026-12-21
+result_run: .runs/loop_research/2026-12-21T14-20-00Z_increment-2026-12-20-recheck_9c9f8a/run.json
+outcome: inconclusive
+outcome_note: >
+  Implemented stagnation_component_feedback exactly per the change description above (7 new tests,
+  146/146 loop_research tests pass). Executed the matched-pair live recheck via
+  increment_2026_12_20_recheck.py: stagnation_feedback=True on both arms, differing only in
+  stagnation_component_feedback, same shared config shape as 2026-12-18's own recheck, tau=0.0278
+  from the same committed calibration run. Component-feedback arm's own consecutive_structural_
+  diffs = [0.0825, 0.1001, 0.0519], every one above tau -- no revision in that arm was flagged
+  stagnant, so the mechanism never rendered its notice beyond the already-settled "above tau"/
+  "every component moved" branches in this particular live run. Not a confirmation, not a
+  refutation -- a non-informative data point, the exact category 2026-12-18's own recheck template
+  pre-registered for this situation. G1 on the final component-feedback-arm scaffold: passed=True,
+  score=1.0 (no regression). Full detail, including the honest note on why a different seed was
+  not tried, in the increment's own updated section 7.
+note: >
+  Proposed 2026-12-20, implemented and executed 2026-12-21, same propose/execute split every prior
+  increment in this chain has used (2026-11-09, 2026-12-02, 2026-12-04, 2026-12-06, 2026-12-08,
+  2026-12-10, 2026-12-12, 2026-12-14, 2026-12-16, 2026-12-18). Build order remains 7/8 (step 8
+  externally blocked on evals/policy_synthesis/holdout/, not read this firing). No gate/tau/rubric
+  criterion touched; structural_diff.py/tau.py/g1.py read-only. No holdout-* path read. .runs/
+  history appended only (new run log, nothing rewritten). No Compose service added.

@@ -1,0 +1,186 @@
+{
+  "scaffold_id": "sc_876ca60dbbda",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload",
+      "weight": 2.0,
+      "expression": "clamp(body.payload.pos.z, 0.0, site.shelf_target.pos.z)",
+      "symbols": [
+        "body.payload.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Unchanged. Its mean of 0.1416 per step is the only consistently positive shaping signal, and its height reading on body.payload.pos.z matches the success and drop terminations, so it stays the primary lift gradient."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 0.5,
+      "expression": "0.0 - abs(site.grip_center.pos.x - site.payload_center.pos.x) - abs(site.grip_center.pos.y - site.payload_center.pos.y) - abs(site.grip_center.pos.z - site.payload_center.pos.z)",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Unchanged. It is the largest negative term (-0.3789), but the evidence does not separate a weight problem from a reach problem, so no edit is traceable to it."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.2,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Unchanged. The mean is exactly 0.0, and the only sensor for contact is on the left finger, while the observed contacts are on the right pad, which has no sensor in the entity table. Raising the weight would not change a zero term, so this term is left as is and the gap is flagged for the schema owner."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.01,
+      "expression": "0.0 - abs(actuator.m_shoulder.force) - abs(actuator.m_elbow.force) - abs(actuator.m_wrist.force) - abs(actuator.m_base_yaw.force) - abs(actuator.m_finger_left.force) - abs(actuator.m_finger_right.force)",
+      "symbols": [
+        "actuator.m_shoulder.force",
+        "actuator.m_elbow.force",
+        "actuator.m_wrist.force",
+        "actuator.m_base_yaw.force",
+        "actuator.m_finger_left.force",
+        "actuator.m_finger_right.force"
+      ],
+      "rationale": "Unchanged. Its mean of -0.0305 is small relative to the other terms."
+    },
+    {
+      "name": "smoothness__j_shoulder",
+      "weight": 0.001,
+      "expression": "0.0 - abs(joint.j_shoulder.qvel) - abs(joint.j_elbow.qvel) - abs(joint.j_wrist.qvel)",
+      "symbols": [
+        "joint.j_shoulder.qvel",
+        "joint.j_elbow.qvel",
+        "joint.j_wrist.qvel"
+      ],
+      "rationale": "Unchanged at the already-lowered weight. Its mean of -0.0819 is now modest, and further reduction would weaken the damping of swing during lift."
+    },
+    {
+      "name": "stability__j_base_yaw",
+      "weight": 0.4,
+      "expression": "0.0 - abs(joint.j_base_yaw.qpos)",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "rationale": "Unchanged. One of four episodes reached the 1.2 rad yaw cutoff, and j_base_yaw saturation is 0.0, so the existing weight already acts before the cutoff."
+    },
+    {
+      "name": "bonus__payload",
+      "weight": 2.0,
+      "expression": "clamp(0.15 - abs(body.payload.pos.z - site.shelf_target.pos.z), 0.0, 0.15)",
+      "symbols": [
+        "body.payload.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Replaces the sensor-based bonus, which was a constant 0.1 clamp value (0.5 weighted) across the batch, suggesting s_payload_pos does not track payload height. The proximity band now uses body.payload.pos.z, the same quantity as progress and success. Weight is lowered from 5.0 to 2.0, so the maximum contribution is 0.3 and it does not swamp progress."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "abs(site.shelf_target.pos.z - body.payload.pos.z) < 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "dropped_payload",
+      "predicate": "body.payload.pos.z < 0.02",
+      "symbols": [
+        "body.payload.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    },
+    {
+      "name": "yaw_out_of_range_j_base_yaw",
+      "predicate": "abs(joint.j_base_yaw.qpos) > 1.2",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "cause_label": "base_yaw_limit"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        0.5
+      ],
+      "advance_when": "success rate >= 0.8 over 500 consecutive evaluation episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.0
+      ],
+      "advance_when": "success rate >= 0.8 over 500 consecutive evaluation episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        2.0
+      ],
+      "advance_when": "end of training"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        2.0
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_start_xy_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "finger_friction",
+      "range": [
+        0.6,
+        1.2
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_3d4655e3e791",
+  "motivating_batch_id": "rb_6ddedb118212"
+}

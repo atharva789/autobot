@@ -1,0 +1,23 @@
+{
+  "batch_id": "rb_cb16fb6fe170",
+  "scaffold_id": "sc_1766cd5e8266",
+  "episodes": 4,
+  "step_budget": 60,
+  "success_rate": 0.0,
+  "termination_histogram": {
+    "payload_dropped": 2,
+    "elbow_limit_exceeded": 2
+  },
+  "contact_events": {},
+  "joint_saturation": {
+    "j_base_yaw": 0.0,
+    "j_shoulder": 0.0,
+    "j_elbow": 0.0,
+    "j_wrist": 0.0,
+    "j_finger_left": 0.06216032608695653,
+    "j_finger_right": 0.011532343584305408
+  },
+  "seed": 7,
+  "wall_clock_s": 0.03789551699992444,
+  "trace_uri": null
+}

@@ -1,0 +1,243 @@
+{
+  "scaffold_id": "sc_f2086aeb25c6",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__shelf_target",
+      "weight": 1.0,
+      "expression": "clamp(body.payload.pos.z, 0.0, site.shelf_target.pos.z) * clamp(0.10 - (site.grip_center.pos.z - body.payload.pos.z), 0.0, 0.10) * 10.0",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z",
+        "site.grip_center.pos.z"
+      ],
+      "rationale": "Rewards payload height up to the shelf height, now gated by grip separation: the factor is 1 when the payload is at the grip center and falls to 0 at 10 cm of separation. Evidence: all 4 episodes slipped from the grip, and the previous ungated progress term could still pay out after separation. Gating removes that payoff."
+    },
+    {
+      "name": "bonus__shelf_target",
+      "weight": 1.0,
+      "expression": "clamp(0.03 - abs(body.payload.pos.z - site.shelf_target.pos.z), 0.0, 0.03) * 30.0",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "rationale": "Dense bonus ramping to 0.9 within a 3 cm band around shelf height; unchanged because the evidence does not implicate it."
+    },
+    {
+      "name": "stability__grip_center",
+      "weight": 1.0,
+      "expression": "clamp(0.05 - (site.grip_center.pos.z - body.payload.pos.z), 0.0, 0.05) * 20.0",
+      "symbols": [
+        "site.grip_center.pos.z",
+        "body.payload.pos.z"
+      ],
+      "rationale": "Tightened from a 10 cm to a 5 cm band and raised weight from 0.5 to 1.0. All 4 episodes ended by slip_grip_center, and the old ramp reached zero only at the 10 cm termination. The reward now reaches zero at 5 cm of separation, so the gradient pulls the payload toward grip_center before the 10 cm slip termination fires."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.2,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Left-finger touch reward; kept unchanged because contact_events is still empty, so raising its weight would not add signal until the sensor reports contact."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 0.5,
+      "expression": "clamp(0.03 - abs(site.grip_center.pos.y - site.payload_center.pos.y), 0.0, 0.03) * 20.0",
+      "symbols": [
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y"
+      ],
+      "rationale": "Keeps grip centered along y; unchanged because the evidence does not address lateral alignment."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": -0.01,
+      "expression": "abs(actuator.m_shoulder.ctrl)",
+      "symbols": [
+        "actuator.m_shoulder.ctrl"
+      ],
+      "rationale": "Shoulder control effort penalty; unchanged."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": -0.01,
+      "expression": "abs(actuator.m_elbow.ctrl)",
+      "symbols": [
+        "actuator.m_elbow.ctrl"
+      ],
+      "rationale": "Elbow control effort penalty for gravity-loaded vertical lift; unchanged."
+    },
+    {
+      "name": "effort__m_wrist",
+      "weight": -0.005,
+      "expression": "abs(actuator.m_wrist.ctrl)",
+      "symbols": [
+        "actuator.m_wrist.ctrl"
+      ],
+      "rationale": "Light wrist control effort penalty; unchanged."
+    },
+    {
+      "name": "smoothness__j_shoulder",
+      "weight": -0.002,
+      "expression": "abs(joint.j_shoulder.qvel)",
+      "symbols": [
+        "joint.j_shoulder.qvel"
+      ],
+      "rationale": "Shoulder velocity penalty to limit jerk that could shake the payload loose; unchanged."
+    },
+    {
+      "name": "smoothness__j_elbow",
+      "weight": -0.002,
+      "expression": "abs(joint.j_elbow.qvel)",
+      "symbols": [
+        "joint.j_elbow.qvel"
+      ],
+      "rationale": "Elbow velocity penalty for smooth lift; unchanged."
+    },
+    {
+      "name": "smoothness__j_wrist",
+      "weight": -0.002,
+      "expression": "abs(joint.j_wrist.qvel)",
+      "symbols": [
+        "joint.j_wrist.qvel"
+      ],
+      "rationale": "Wrist velocity penalty to keep the grasp stable; unchanged."
+    },
+    {
+      "name": "smoothness__j_finger_left",
+      "weight": -0.002,
+      "expression": "abs(joint.j_finger_left.qvel)",
+      "symbols": [
+        "joint.j_finger_left.qvel"
+      ],
+      "rationale": "Discourages slamming the left finger into its stop (at limit on 25% of steps) instead of closing onto the payload; unchanged."
+    },
+    {
+      "name": "smoothness__j_finger_right",
+      "weight": -0.002,
+      "expression": "abs(joint.j_finger_right.qvel)",
+      "symbols": [
+        "joint.j_finger_right.qvel"
+      ],
+      "rationale": "Discourages slamming the right finger into its stop (at limit on 50% of steps) instead of closing onto the payload; unchanged."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "abs(body.payload.pos.z - site.shelf_target.pos.z) < 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "cause_label": "success_at_shelf_height"
+    },
+    {
+      "name": "slip_grip_center",
+      "predicate": "site.grip_center.pos.z - body.payload.pos.z > 0.10",
+      "symbols": [
+        "site.grip_center.pos.z",
+        "body.payload.pos.z"
+      ],
+      "cause_label": "payload_separated_from_grip"
+    },
+    {
+      "name": "overshoot_shelf_target",
+      "predicate": "body.payload.pos.z > site.shelf_target.pos.z + 0.10",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "cause_label": "payload_above_shelf"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        0.2
+      ],
+      "advance_when": "success_shelf_target rate >= 0.8 and slip_grip_center rate < 0.1 over 200 consecutive episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.0
+      ],
+      "advance_when": "success_shelf_target rate >= 0.8 and slip_grip_center rate < 0.1 over 200 consecutive episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        0.5
+      ],
+      "advance_when": "success_shelf_target rate >= 0.8 and slip_grip_center rate < 0.1 over 200 consecutive episodes"
+    },
+    {
+      "stage": 3,
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "advance_when": "success_shelf_target rate >= 0.8 and slip_grip_center rate < 0.1 over 200 consecutive episodes"
+    },
+    {
+      "stage": 4,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.0
+      ],
+      "advance_when": "success_shelf_target rate >= 0.8 and slip_grip_center rate < 0.1 over 200 consecutive episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.0
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_start_x_offset",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_253deba44eba",
+  "motivating_batch_id": "rb_9bcee56f58d1"
+}

@@ -1,0 +1,96 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2026-12-22-uncovered-entity-nudge.md
+# for whichever runner picks this up first: the compute plane (once OPENAI_API_KEY exists,
+# routines/budget-log.md) or a future local-substitute firing (routines/registry.md "Local
+# substitute mode"). Nothing in this repo currently auto-executes a queued manifest's described
+# change — this is a recorded intent for a human or a future firing to act on, not a self-running
+# job today.
+purpose: research-proposal
+created: 2026-12-22
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-22-uncovered-entity-nudge.md
+targets_gate: none directly — targets the cheat-resistance gap 2026-12-20's own increment flagged
+  on itself (§5, scored 4/5), one level below G2/G3 (loop-contract.md C3); direct follow-on to the
+  executed, inconclusive 2026-12-20 stagnation_component_feedback mechanism, not a new independent
+  proposal
+tau_source: .runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json
+tau: 0.0278
+motivating_run: .runs/loop_research/2026-12-21T14-20-00Z_increment-2026-12-20-recheck_9c9f8a/run.json
+motivating_observation: >
+  2026-12-20's stagnation_component_feedback mechanism, when symbol_set is flat, tells the model
+  only to "change which schema entities ... this scaffold references" -- it never says which
+  entities exist to reference. 2026-12-20's own section 5 named the resulting gap before any result
+  was in: a model could satisfy that instruction by swapping between two entities the scaffold
+  already references, which moves symbol_set's jaccard distance without adding any new schema
+  engagement. scaffold_loop.py already computes _uncovered_entities (2026-12-16, line 730) every
+  revision regardless of flags -- the schema entities no reward term or termination references yet
+  -- but that value and the component-feedback branch's own `flat` list have never been read
+  together. This manifest proposes wiring them together: when symbol_set is flat and at least one
+  entity kind has an uncovered name, name those specific entities in the revision prompt instead of
+  leaving "change which entities you reference" unconstrained.
+change:
+  file: packages/research/loop_research/scaffold_loop.py
+  status: implemented 2026-12-23
+  description: >
+    New opt-in ScaffoldLoopConfig field `stagnation_uncovered_nudge: bool = False`, requiring both
+    `stagnation_component_feedback=True` and `show_uncovered_entities=True` (eager validation
+    extended, same fail-fast pattern as the existing tau-required check). When all three flags are
+    True, own_diff < stagnation_tau, and "symbol_set" is in that revision's own flat-component list,
+    the component-feedback sentence gains one more clause naming the specific uncovered entities
+    (reusing the already-computed `uncovered` dict from line 730 -- no second call to
+    _uncovered_entities) and instructing the model to prefer one of those over swapping between
+    already-referenced entities. Renders nothing when symbol_set is not flat or no entity kind has
+    an uncovered name. False (default) is byte-for-byte identical to current behavior. No
+    gate/tau/diff-formula/contract file touched; structural_diff.py and _uncovered_entities are
+    read-only, called with their existing signatures.
+method: >
+  Matched pair of live runs on dev-a, stagnation_feedback=True and stagnation_component_feedback=
+  True on both arms, differing only in stagnation_uncovered_nudge, same max_revisions/
+  episodes_per_batch/step_budget/seed shape as 2026-12-20's own recheck for comparability, tau read
+  from the committed calibration run (never a second hand-typed 0.0278). At a revision index where
+  symbol_set is flagged flat in both arms' own trajectories, compare whether the nudge-on arm's
+  next-revision symbol_set includes an entity drawn from that revision's own uncovered set that the
+  matched arm's corresponding revision does not reference -- a comparison of which entities get
+  referenced, not of the aggregate D or the symbol_set component's magnitude (already addressed by
+  2026-12-20's own increment, inconclusive).
+confirms_if: >
+  At a revision where symbol_set is flat in both arms, the nudge-on arm's next-revision symbol_set
+  includes at least one entity name from that revision's own uncovered set that the matched
+  (nudge-off) arm's corresponding revision does not reference.
+refutes_if: >
+  Both arms' next-revision symbol_set draws from the same mix of already-referenced and newly-
+  referenced entities regardless of the nudge -- naming the specific uncovered entities produces no
+  different pattern of reference than the generic "change which entities you reference" instruction
+  alone, meaning the model was never short of a concrete target and the real bottleneck (if any) is
+  permission or motivation to reference an uncovered entity, not information about which ones exist.
+cost_estimate_usd: 0.0
+status: executed
+executed: 2026-12-23
+result_run: .runs/loop_research/2026-12-23T14-32-20Z_increment-2026-12-22-recheck_d05024/run.json
+outcome: inconclusive
+outcome_note: >
+  Implemented stagnation_uncovered_nudge exactly per the change description above (7 new tests,
+  153/153 loop_research tests pass). Executed the matched-pair live recheck via
+  increment_2026_12_22_recheck.py: stagnation_feedback=True, stagnation_component_feedback=True,
+  and show_uncovered_entities=True on both arms, differing only in stagnation_uncovered_nudge, same
+  shared config shape as 2026-12-20's own recheck, tau=0.0278 from the same committed calibration
+  run. The nudge arm's own consecutive_structural_diffs = [0.064, 0.0263, 0.0795] had exactly one
+  stagnant-and-symbol_set-flat position (index 1); the matched arm's own
+  consecutive_structural_diffs = [0.1315, 0.109, 0.0535] had zero such positions -- every diff
+  above tau. confirms_if/refutes_if both require a position common to both arms' own trajectories;
+  with the matched arm never landing in the below-tau-and-symbol_set-flat band at all, there is no
+  common position to evaluate either pre-registered outcome against. Not a confirmation, not a
+  refutation -- a non-informative data point, the exact "inconclusive" category the increment's own
+  §5 pre-registered for this (three stacked preconditions, harder to hit live than 2026-12-20's
+  single one). G1 on the final nudge-arm scaffold: passed=True, score=1.0 (no regression). Full
+  detail in the increment's own §7 (added 2026-12-23).
+note: >
+  Proposed 2026-12-22, implemented and executed 2026-12-23, same propose/execute split every prior
+  increment in this chain has used (2026-11-09, 2026-12-02, 2026-12-04, 2026-12-06, 2026-12-08,
+  2026-12-10, 2026-12-12, 2026-12-14, 2026-12-16, 2026-12-18, 2026-12-20). Build order remains 7/8
+  (step 8 externally blocked on evals/policy_synthesis/holdout/, not read this firing, filename or
+  content). No gate/tau/rubric criterion touched; structural_diff.py/tau.py/g1.py read-only. No
+  holdout-* path read. .runs/ history appended only (new run log, nothing rewritten). No Compose
+  service added.

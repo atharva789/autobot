@@ -1,0 +1,327 @@
+{
+  "scaffold_id": "sc_576cf4d56204",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload_center",
+      "weight": 1.0,
+      "expression": "0.0 - abs(site.payload_center.pos.z - site.shelf_target.pos.z)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Dense shaping that penalizes the vertical gap between the payload center and the shelf_target site, so the policy gets a gradient at every step of the lift."
+    },
+    {
+      "name": "bonus__payload_center",
+      "weight": 5.0,
+      "expression": "clamp(1.0 - abs(site.payload_center.pos.z - site.shelf_target.pos.z) / 0.03, 0.0, 1.0)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Sparse-like bonus that reaches its maximum when the payload center is within 0.03 of shelf height, matching the success termination tolerance."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 1.0,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Kept from revision 2. Contact events were zero in the evidence, so this term is currently inert; it is retained so that a working grasp can be rewarded once the touch sensor fires."
+    },
+    {
+      "name": "progress__payload",
+      "weight": 0.5,
+      "expression": "0.0 - abs(body.payload.pos.z - site.shelf_target.pos.z)",
+      "symbols": [
+        "body.payload.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "New term. The payload body height is measured directly against the shelf_target site, giving a progress signal that does not depend on the touch sensor, which never fired in the rollouts."
+    },
+    {
+      "name": "safety__payload_center",
+      "weight": 0.5,
+      "expression": "0.0 - max(site.grip_center.pos.z - site.payload_center.pos.z - 0.2, 0.0)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.grip_center.pos.z"
+      ],
+      "rationale": "Penalizes the payload center sinking more than 0.2 below grip_center, giving a dense gradient before the hard drop termination fires, since all episodes ended in a grip drop."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 0.5,
+      "expression": "clamp(1.0 - abs(site.grip_center.pos.x - site.payload_center.pos.x) - abs(site.grip_center.pos.y - site.payload_center.pos.y) - abs(site.grip_center.pos.z - site.payload_center.pos.z), 0.0, 1.0)",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Keeps the grip_center site co-located with the payload center in all three axes so the lift is carried by the gripper rather than by an offset contact."
+    },
+    {
+      "name": "stability__j_base_yaw",
+      "weight": 0.05,
+      "expression": "0.0 - abs(joint.j_base_yaw.qvel)",
+      "symbols": [
+        "joint.j_base_yaw.qvel"
+      ],
+      "rationale": "A vertical lift should not rotate the base, so base yaw velocity is penalized to keep the arm stable."
+    },
+    {
+      "name": "smoothness__j_elbow",
+      "weight": 0.02,
+      "expression": "0.0 - abs(joint.j_elbow.qvel)",
+      "symbols": [
+        "joint.j_elbow.qvel"
+      ],
+      "rationale": "Penalizes elbow velocity to discourage jerky motion that could shake or drop the payload."
+    },
+    {
+      "name": "smoothness__j_shoulder",
+      "weight": 0.02,
+      "expression": "0.0 - abs(joint.j_shoulder.qvel)",
+      "symbols": [
+        "joint.j_shoulder.qvel"
+      ],
+      "rationale": "Penalizes shoulder velocity for the same reason as the elbow, since the shoulder drives most of the vertical lift."
+    },
+    {
+      "name": "smoothness__j_wrist",
+      "weight": 0.02,
+      "expression": "0.0 - abs(joint.j_wrist.qvel)",
+      "symbols": [
+        "joint.j_wrist.qvel"
+      ],
+      "rationale": "Penalizes wrist velocity so the payload stays level during the lift."
+    },
+    {
+      "name": "smoothness__j_finger_left",
+      "weight": 0.01,
+      "expression": "0.0 - abs(joint.j_finger_left.qvel)",
+      "symbols": [
+        "joint.j_finger_left.qvel"
+      ],
+      "rationale": "Penalizes left finger velocity so the grip is not repeatedly opened and closed during the lift."
+    },
+    {
+      "name": "smoothness__j_finger_right",
+      "weight": 0.01,
+      "expression": "0.0 - abs(joint.j_finger_right.qvel)",
+      "symbols": [
+        "joint.j_finger_right.qvel"
+      ],
+      "rationale": "Penalizes right finger velocity for the same reason as the left finger."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.01,
+      "expression": "0.0 - abs(actuator.m_shoulder.force)",
+      "symbols": [
+        "actuator.m_shoulder.force"
+      ],
+      "rationale": "Penalizes shoulder actuator force to keep the lift energy-efficient and within actuator limits."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": 0.01,
+      "expression": "0.0 - abs(actuator.m_elbow.force)",
+      "symbols": [
+        "actuator.m_elbow.force"
+      ],
+      "rationale": "Penalizes elbow actuator force, the main load-bearing joint against gravity during the lift."
+    },
+    {
+      "name": "effort__m_wrist",
+      "weight": 0.01,
+      "expression": "0.0 - abs(actuator.m_wrist.force)",
+      "symbols": [
+        "actuator.m_wrist.force"
+      ],
+      "rationale": "Penalizes wrist actuator force to avoid unnecessary torque when the payload is held level."
+    },
+    {
+      "name": "effort__m_base_yaw",
+      "weight": 0.005,
+      "expression": "0.0 - abs(actuator.m_base_yaw.force)",
+      "symbols": [
+        "actuator.m_base_yaw.force"
+      ],
+      "rationale": "Lightly penalizes base yaw actuator force so the policy does not fight the base unnecessarily during a vertical lift."
+    },
+    {
+      "name": "effort__m_finger_left",
+      "weight": 0.001,
+      "expression": "0.0 - abs(actuator.m_finger_left.ctrl)",
+      "symbols": [
+        "actuator.m_finger_left.ctrl"
+      ],
+      "rationale": "Kept at 0.001 from revision 1, since the evidence does not show the direction of left finger saturation."
+    },
+    {
+      "name": "effort__m_finger_right",
+      "weight": 0.001,
+      "expression": "0.0 - abs(actuator.m_finger_right.ctrl)",
+      "symbols": [
+        "actuator.m_finger_right.ctrl"
+      ],
+      "rationale": "Kept at 0.001 from revision 1; the right finger saturation does not support a further change."
+    },
+    {
+      "name": "safety__s_payload_pos",
+      "weight": 1.0,
+      "expression": "0.0 - max(abs(sensor.s_payload_pos) - 0.5, 0.0)",
+      "symbols": [
+        "sensor.s_payload_pos"
+      ],
+      "rationale": "Penalizes payload position readings beyond a bound so the payload is not swung or thrown during the lift."
+    },
+    {
+      "name": "stability__j_payload_free",
+      "weight": 0.02,
+      "expression": "0.0 - abs(joint.j_payload_free.qvel)",
+      "symbols": [
+        "joint.j_payload_free.qvel"
+      ],
+      "rationale": "Penalizes free-payload joint velocity so the payload is not swinging or sliding out of the grip during the lift."
+    },
+    {
+      "name": "progress__s_target_pos",
+      "weight": 0.3,
+      "expression": "0.0 - abs(sensor.s_target_pos - site.shelf_target.pos.z)",
+      "symbols": [
+        "sensor.s_target_pos",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Penalizes the gap between the target sensor reading and shelf_target height so the target channel contributes a dense progress signal."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_payload_center",
+      "predicate": "abs(site.payload_center.pos.z - site.shelf_target.pos.z) < 0.03",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "cause_label": "success_at_shelf_height"
+    },
+    {
+      "name": "drop_payload_center",
+      "predicate": "site.payload_center.pos.z < site.grip_center.pos.z - 0.2",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.grip_center.pos.z"
+      ],
+      "cause_label": "payload_dropped_from_grip"
+    },
+    {
+      "name": "drop_payload",
+      "predicate": "body.payload.pos.z < site.grip_center.pos.z - 0.25",
+      "symbols": [
+        "body.payload.pos.z",
+        "site.grip_center.pos.z"
+      ],
+      "cause_label": "payload_body_below_grip"
+    },
+    {
+      "name": "tilt_s_payload_pos",
+      "predicate": "abs(sensor.s_payload_pos) > 1.0",
+      "symbols": [
+        "sensor.s_payload_pos"
+      ],
+      "cause_label": "payload_out_of_bounds"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "grip_friction",
+      "range": [
+        1.0,
+        1.2
+      ],
+      "advance_when": "success_payload_center rate >= 0.8 over 500 episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.05
+      ],
+      "advance_when": "success_payload_center rate >= 0.8 over 500 episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.15
+      ],
+      "advance_when": "success_payload_center rate >= 0.8 over 1000 episodes"
+    },
+    {
+      "stage": 3,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.5
+      ],
+      "advance_when": "success_payload_center rate >= 0.8 over 1000 episodes with no drop_payload_center events"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.15
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.5
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_start_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "grip_friction",
+      "range": [
+        0.6,
+        1.2
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_1d921fb37660",
+  "motivating_batch_id": "rb_63b32c47729d"
+}

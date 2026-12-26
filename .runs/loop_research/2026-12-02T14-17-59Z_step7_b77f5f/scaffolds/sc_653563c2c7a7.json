@@ -1,0 +1,156 @@
+{
+  "scaffold_id": "sc_653563c2c7a7",
+  "schema_id": "dev-a.dof_removed",
+  "schema_digest": "sha256:df90f6bf38ed35834536cdab56fb7c1db4dc212f4bee7a21d9e6486643665124",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "payload_height_progress",
+      "weight": 1.0,
+      "expression": "-abs(site.payload_center.pos.z - site.shelf_target.pos.z)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Dense shaping that drives the payload center's vertical position toward the shelf_target height, the core objective of the lift."
+    },
+    {
+      "name": "grip_to_payload_proximity",
+      "weight": 0.5,
+      "expression": "-(abs(site.grip_center.pos.x - site.payload_center.pos.x) + abs(site.grip_center.pos.y - site.payload_center.pos.y) + abs(site.grip_center.pos.z - site.payload_center.pos.z))",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Keeps the grip_center site near payload_center using an L1 distance, which avoids a square root. The lift cannot succeed without the gripper staying on the payload, so this term supports the grasp before the lift."
+    },
+    {
+      "name": "left_finger_touch_contact",
+      "weight": 0.2,
+      "expression": "clamp(sensor.s_touch_left, 0, 1)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Rewards confirmed contact from the left finger touch sensor, which is the only tactile signal in the entity table and indicates a grasp is forming."
+    },
+    {
+      "name": "shelf_reached_bonus",
+      "weight": 20.0,
+      "expression": "clamp(0.03 - abs(site.payload_center.pos.z - site.shelf_target.pos.z), 0, 0.03)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Gives a bounded bonus only within about 3 cm of shelf height, so the policy is rewarded for stopping at the shelf rather than overshooting it."
+    },
+    {
+      "name": "payload_free_joint_swing_penalty",
+      "weight": 0.05,
+      "expression": "-abs(joint.j_payload_free.qvel)",
+      "symbols": [
+        "joint.j_payload_free.qvel"
+      ],
+      "rationale": "Penalizes free-joint velocity of the payload so it is carried smoothly rather than swinging or tumbling in the grasp."
+    },
+    {
+      "name": "arm_actuation_effort_penalty",
+      "weight": 0.01,
+      "expression": "-(abs(actuator.m_elbow.ctrl) + abs(actuator.m_wrist.ctrl))",
+      "symbols": [
+        "actuator.m_elbow.ctrl",
+        "actuator.m_wrist.ctrl"
+      ],
+      "rationale": "Mild control-effort penalty on the elbow and wrist actuators to discourage jerky, high-effort lifts. The finger actuators are excluded so that the grip force needed to hold the payload is not penalized."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "payload_dropped",
+      "predicate": "site.payload_center.pos.z < 0.05",
+      "symbols": [
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    },
+    {
+      "name": "payload_overshoot",
+      "predicate": "site.payload_center.pos.z > site.shelf_target.pos.z + 0.10",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "cause_label": "payload_overshoot_above_shelf"
+    },
+    {
+      "name": "shelf_reached_success",
+      "predicate": "abs(site.payload_center.pos.z - site.shelf_target.pos.z) < 0.02",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "cause_label": "success_shelf_reached"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "site.shelf_target.pos.z",
+      "range": [
+        0.35,
+        0.45
+      ],
+      "advance_when": "shelf-reached success rate >= 0.8 over 200 consecutive episodes at this stage"
+    },
+    {
+      "stage": 1,
+      "parameter": "site.shelf_target.pos.z",
+      "range": [
+        0.45,
+        0.6
+      ],
+      "advance_when": "shelf-reached success rate >= 0.8 over 200 consecutive episodes at this stage"
+    },
+    {
+      "stage": 2,
+      "parameter": "site.shelf_target.pos.z",
+      "range": [
+        0.6,
+        0.85
+      ],
+      "advance_when": "shelf-reached success rate >= 0.75 over 500 consecutive episodes at this stage"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "site.payload_center.pos.x",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "site.payload_center.pos.y",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 11,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": null,
+  "motivating_batch_id": null
+}

@@ -1,0 +1,145 @@
+{
+  "run_id": "2026-12-11T14-33-18Z_increment-2026-12-10-recheck_747085",
+  "git_sha": "2a16ff07d6db5547af6406968723fe36339b9e82",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_3b27ea067aaf",
+    "sc_3178a7f169ec",
+    "sc_9d56eb75ea83",
+    "sc_0e291621be22",
+    "sc_2a34f40ac60d",
+    "sc_9864495ac6f5",
+    "sc_cfec34ec9531",
+    "sc_752c40417a09",
+    "sc_eb54fe938149",
+    "sc_9c4755b25b5a"
+  ],
+  "batches": [
+    "rb_5039acee1153",
+    "rb_b1fe92fe026f",
+    "rb_c8e769923187",
+    "rb_e0112be91214",
+    "rb_e17a5e9f4cb0",
+    "rb_0755b7defc62",
+    "rb_8817cd79c855",
+    "rb_c3dcacfd9230"
+  ],
+  "gates": [
+    {
+      "gate": "G1",
+      "scaffold_id": "sc_2a34f40ac60d",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 19,
+        "total": 19,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "stopping_arm": {
+        "cheap": 5,
+        "frontier": 0
+      },
+      "matched_arm": {
+        "cheap": 5,
+        "frontier": 1
+      }
+    },
+    "wall_clock_s": 272.42,
+    "note": "local claude-code/haiku substitute provider; no OpenAI spend (routines/registry.md 'Local substitute mode'). A prior firing (2026-12-05's row) flagged that direct CLI probing observed nonzero total_cost_usd on this same provider, unresolved -- not re-measured here, out of scope for this increment's own recheck."
+  },
+  "replay": {
+    "loop": "scaffold_v1",
+    "task_text": "lift the payload to shelf height",
+    "cheap_model": "claude-code/haiku",
+    "frontier_model": "claude-code/sonnet",
+    "shared_config": {
+      "max_revisions": 4,
+      "episodes_per_batch": 20,
+      "step_budget": 60,
+      "seed": 13
+    },
+    "success_stop_threshold": 0.95,
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b"
+  },
+  "manifest_path": null,
+  "control": {
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-12-10-evidence-based-revision-stop.md",
+    "queue_manifest": "experiments/queue/2026-12-10.yaml",
+    "stopping_arm": {
+      "scaffolds": 5,
+      "batches": 4,
+      "success_rate_per_batch": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "calls_by_tier": {
+        "cheap": 5,
+        "frontier": 0
+      },
+      "status": "completed"
+    },
+    "matched_arm": {
+      "scaffolds": 5,
+      "batches": 4,
+      "success_rate_per_batch": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "calls_by_tier": {
+        "cheap": 5,
+        "frontier": 1
+      },
+      "status": "completed"
+    },
+    "reached_threshold": false,
+    "stopped_before_max": false,
+    "g1_on_stopped_scaffold": {
+      "gate": "G1",
+      "scaffold_id": "sc_2a34f40ac60d",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 19,
+        "total": 19,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    },
+    "confirms_if_met": false,
+    "refutes_if_met": true,
+    "outcome": "refutes_if",
+    "outcome_detail": "The loop never reached success_rate>=0.95 across 4 batch(es) in this run (success_rate per batch: [0.0, 0.0, 0.0, 0.0]). Per the increment's own \u00a74, this means the threshold/episode count is miscalibrated against what an untrained random-probe rollout policy can achieve on dev-a's lift-and-place task in this step budget -- not evidence the break mechanism itself is wrong (that is unit-tested directly, with a stubbed batch, in tests/test_loop_research_step7.py).",
+    "note": "single-dimension recheck of ScaffoldLoopConfig.success_stop_threshold only; dev-b and G2/G3 margins are not exercised here since the increment's own \u00a74 comparison against a matched run's G2/G3 margin only applies if the loop actually stops early (confirms_if branch)."
+  }
+}

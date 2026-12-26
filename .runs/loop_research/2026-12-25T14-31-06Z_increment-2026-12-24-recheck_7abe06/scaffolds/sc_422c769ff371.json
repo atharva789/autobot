@@ -1,0 +1,276 @@
+{
+  "scaffold_id": "sc_422c769ff371",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload_center",
+      "weight": 0.6,
+      "expression": "clamp(site.payload_center.pos.z, 0, site.shelf_target.pos.z)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Reduced from 1.0 to 0.6 because height progress is paid even while the payload is slipping out of the grip, and every episode dropped. Keeping the cap at shelf height so there is no credit for overshoot."
+    },
+    {
+      "name": "alignment__payload_center",
+      "weight": 0.5,
+      "expression": "-(abs(site.payload_center.pos.x - site.shelf_target.pos.x) + abs(site.payload_center.pos.y - site.shelf_target.pos.y))",
+      "symbols": [
+        "site.payload_center.pos.x",
+        "site.shelf_target.pos.x",
+        "site.payload_center.pos.y",
+        "site.shelf_target.pos.y"
+      ],
+      "rationale": "Penalizes horizontal offset of the payload from the shelf target so the lift ends above the shelf. Unchanged."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 1.0,
+      "expression": "-(abs(site.grip_center.pos.x - site.payload_center.pos.x) + abs(site.grip_center.pos.y - site.payload_center.pos.y) + abs(site.grip_center.pos.z - site.payload_center.pos.z))",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Raised from 0.8 to 1.0. Drops continued after the last increase from 0.5 to 0.8, so grip-to-payload closeness remains the main missing signal."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.2,
+      "expression": "clamp(sensor.s_touch_left, 0, 1)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Rewards left-finger touch, the only contact sensor in the schema. Unchanged; it will often read zero because contact is right-pad only, and no right-side touch sensor exists."
+    },
+    {
+      "name": "effort__m_finger_left",
+      "weight": 0.01,
+      "expression": "-(abs(actuator.m_finger_left.force) + abs(actuator.m_finger_right.force))",
+      "symbols": [
+        "actuator.m_finger_left.force",
+        "actuator.m_finger_right.force"
+      ],
+      "rationale": "Penalizes finger actuator force so the grip uses only the force needed to hold the payload. Unchanged."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.01,
+      "expression": "-(abs(actuator.m_shoulder.force) + abs(actuator.m_elbow.force))",
+      "symbols": [
+        "actuator.m_shoulder.force",
+        "actuator.m_elbow.force"
+      ],
+      "rationale": "Penalizes shoulder and elbow effort, the main lifting actuators. Unchanged."
+    },
+    {
+      "name": "effort__m_wrist",
+      "weight": 0.01,
+      "expression": "-abs(actuator.m_wrist.force)",
+      "symbols": [
+        "actuator.m_wrist.force"
+      ],
+      "rationale": "Penalizes wrist actuator effort at small weight so it does not override the grip. Unchanged."
+    },
+    {
+      "name": "effort__m_base_yaw",
+      "weight": 0.01,
+      "expression": "-abs(actuator.m_base_yaw.force)",
+      "symbols": [
+        "actuator.m_base_yaw.force"
+      ],
+      "rationale": "Penalizes yaw effort at small weight without fighting the lift. Unchanged."
+    },
+    {
+      "name": "smoothness__j_shoulder",
+      "weight": 0.05,
+      "expression": "-abs(joint.j_shoulder.qvel)",
+      "symbols": [
+        "joint.j_shoulder.qvel"
+      ],
+      "rationale": "Penalizes shoulder joint velocity to discourage jerky motion that could shake the payload loose. Unchanged."
+    },
+    {
+      "name": "smoothness__j_elbow",
+      "weight": 0.05,
+      "expression": "-abs(joint.j_elbow.qvel)",
+      "symbols": [
+        "joint.j_elbow.qvel"
+      ],
+      "rationale": "Penalizes elbow joint velocity to match the shoulder term. Unchanged."
+    },
+    {
+      "name": "smoothness__j_wrist",
+      "weight": 0.05,
+      "expression": "-abs(joint.j_wrist.qvel)",
+      "symbols": [
+        "joint.j_wrist.qvel"
+      ],
+      "rationale": "Penalizes wrist jerks that could shake the payload loose. Unchanged."
+    },
+    {
+      "name": "smoothness__j_base_yaw",
+      "weight": 0.05,
+      "expression": "-abs(joint.j_base_yaw.qvel)",
+      "symbols": [
+        "joint.j_base_yaw.qvel"
+      ],
+      "rationale": "Penalizes yaw swing that could move the payload off the shelf axis. Unchanged."
+    },
+    {
+      "name": "stability__j_finger_left",
+      "weight": 0.02,
+      "expression": "-abs(joint.j_finger_left.qvel)",
+      "symbols": [
+        "joint.j_finger_left.qvel"
+      ],
+      "rationale": "New term covering j_finger_left, which is uncovered in the schema ground truth. The left finger hit its limit in 4.3% of steps, so rapid finger motion that could pop the grip is penalized."
+    },
+    {
+      "name": "stability__j_finger_right",
+      "weight": 0.02,
+      "expression": "-abs(joint.j_finger_right.qvel)",
+      "symbols": [
+        "joint.j_finger_right.qvel"
+      ],
+      "rationale": "New term covering j_finger_right, which is uncovered in the schema ground truth. Matches the left-finger term so both pads are penalized for grip-breaking motion."
+    },
+    {
+      "name": "stability__j_payload_free",
+      "weight": 0.02,
+      "expression": "-abs(joint.j_payload_free.qvel)",
+      "symbols": [
+        "joint.j_payload_free.qvel"
+      ],
+      "rationale": "New term covering j_payload_free, which is uncovered in the schema ground truth. Penalizes payload speed relative to the free joint, which discourages swinging or sliding out of the grip. The weight is kept small because this also slightly penalizes the lift itself."
+    },
+    {
+      "name": "alignment__s_payload_pos",
+      "weight": 0.1,
+      "expression": "-abs(sensor.s_payload_pos - sensor.s_target_pos)",
+      "symbols": [
+        "sensor.s_payload_pos",
+        "sensor.s_target_pos"
+      ],
+      "rationale": "New term covering s_payload_pos and s_target_pos, which are uncovered in the schema ground truth. Assumes the first channel of each sensor is a height-like coordinate; this is unverified against the schema and should be checked."
+    },
+    {
+      "name": "bonus__shelf_target",
+      "weight": 1.0,
+      "expression": "clamp(0.03 - abs(site.payload_center.pos.z - site.shelf_target.pos.z), 0, 0.03)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Bonus grows as payload_center height approaches shelf height, reaching its maximum within 0.03 m of the target. Unchanged."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "abs(site.shelf_target.pos.z - site.payload_center.pos.z) < 0.02",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "drop_payload_center",
+      "predicate": "site.payload_center.pos.z < 0.05",
+      "symbols": [
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    },
+    {
+      "name": "lateral_escape_payload_center",
+      "predicate": "abs(site.payload_center.pos.x - site.shelf_target.pos.x) > 0.5",
+      "symbols": [
+        "site.payload_center.pos.x",
+        "site.shelf_target.pos.x"
+      ],
+      "cause_label": "payload_left_workspace"
+    },
+    {
+      "name": "separation_grip_center",
+      "predicate": "abs(site.grip_center.pos.z - site.payload_center.pos.z) > 0.06",
+      "symbols": [
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "payload_slipped"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.2
+      ],
+      "advance_when": "success rate over the last 200 episodes >= 0.8"
+    },
+    {
+      "stage": 1,
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.5
+      ],
+      "advance_when": "success rate over the last 200 episodes >= 0.8 and payload_dropped terminations < 5%"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.5
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_init_xy_offset",
+      "range": [
+        -0.015,
+        0.015
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "actuator_gain_scale",
+      "range": [
+        0.9,
+        1.1
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_426fcb260fc2",
+  "motivating_batch_id": "rb_416108ffbb6f"
+}

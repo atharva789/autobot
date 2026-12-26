@@ -1,0 +1,113 @@
+{
+  "scaffold_id": "sc_vocab_control_dev-b",
+  "schema_id": "dev-b",
+  "schema_digest": "sha256:6812aa6aa66f2fa63698d5b42a6d10309c334282925c6eec4ce8e5640cefd02c",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "effort_penalty",
+      "weight": 0.2,
+      "expression": "-(abs(actuator.a_jaw) + abs(actuator.a_x) + abs(actuator.a_y) + abs(actuator.a_z))",
+      "symbols": [
+        "actuator.a_jaw",
+        "actuator.a_x",
+        "actuator.a_y",
+        "actuator.a_z"
+      ],
+      "rationale": "Generic actuator-effort penalty, drawn from the fixed vocabulary bank."
+    },
+    {
+      "name": "distance_error",
+      "weight": 0.35,
+      "expression": "-abs(site.payload_center.pos.z - site.shelf_target.pos.z)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Generic height-error penalty, drawn from the fixed vocabulary bank."
+    },
+    {
+      "name": "contact_bonus",
+      "weight": 0.2,
+      "expression": "sensor.s_touch_jaw",
+      "symbols": [
+        "sensor.s_touch_jaw"
+      ],
+      "rationale": "Generic contact bonus, drawn from the fixed vocabulary bank."
+    },
+    {
+      "name": "velocity_penalty",
+      "weight": 0.15,
+      "expression": "-(abs(joint.j_payload_free.vel) + abs(joint.jaw_slide.vel) + abs(joint.x_slide.vel) + abs(joint.y_slide.vel) + abs(joint.z_slide.vel))",
+      "symbols": [
+        "joint.j_payload_free.vel",
+        "joint.jaw_slide.vel",
+        "joint.x_slide.vel",
+        "joint.y_slide.vel",
+        "joint.z_slide.vel"
+      ],
+      "rationale": "Generic joint-velocity penalty, drawn from the fixed vocabulary bank."
+    },
+    {
+      "name": "drift_penalty",
+      "weight": 0.1,
+      "expression": "-(abs(body.payload.pos.x) + abs(body.payload.pos.y))",
+      "symbols": [
+        "body.payload.pos.x",
+        "body.payload.pos.y"
+      ],
+      "rationale": "Generic lateral-drift penalty, drawn from the fixed vocabulary bank."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success",
+      "predicate": "abs(site.payload_center.pos.z - site.shelf_target.pos.z) < 0.03",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "dropped",
+      "predicate": "abs(joint.j_payload_free.qpos) > const.joint_runaway_margin",
+      "symbols": [
+        "joint.j_payload_free.qpos"
+      ],
+      "cause_label": "drop"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "payload_mass",
+      "range": [
+        0.3,
+        0.5
+      ],
+      "advance_when": "success_rate > 0.6 over 32 episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "friction.tangential",
+      "range": [
+        0.6,
+        1.2
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "n/a",
+    "model_id": "vocabulary_reuse_control",
+    "model_tier": "cheap",
+    "seed": 0,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": null,
+  "motivating_batch_id": null
+}

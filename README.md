@@ -53,19 +53,54 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-08-03** · build order: steps 1–3 partially implemented · first local run recorded
+**2026-12-26** · build order: still 7/8 · implemented and executed a new reward-feedback
+mechanism — outcome **confirms_if**
 
-First smoke of the loop ran locally on a substitute provider (Haiku via the repo's `claude-code`
-adapter, subscription auth, $0 API spend), pending OpenAI credits. One evidence-dense call emitted
-a 5-reward-term, 4-termination scaffold for schema `dev-a`; **G1 passed at score 1.0**
-(21/21 symbols resolved). The G1 resolver carries 6 passing tests, including proof it fails
-scaffolds with fabricated entities. Evidence:
-[`run.json`](.runs/loop_research/2026-08-03T01-42-44Z_smoke_19ffde/run.json).
+This firing checked `origin/routine/experiments` and PR #6 before reading anything else: PR #6 is
+still open (draft, `mergeable_state: clean`, 162 commits, 91 comments, **146 days open**, zero
+human reviews) — avoiding the bare-`master` near-miss this journal has logged many times before.
+`experiments/queue/*.yaml` showed `2026-12-24.yaml` already executed (2026-12-25's firing), with no
+unexecuted item waiting, so today proposed a new mechanism rather than continuing the
+2026-12-14→2026-12-24 stagnation/uncovered-entity chain, which has produced three consecutive
+`inconclusive` results in a row.
 
-Honest boundaries: no MuJoCo compilation or training has run (step 1's gate is unmet); dev-b and
-both holdout schemas do not exist yet; the negative control (step 4) is not implemented, so G1's
-pass is not yet calibrated against a cheating loop. A daily local budget check unlocks the OpenAI
-compute plane when credits exceed $500 ([`budget log`](routines/budget-log.md)).
+**Observation, grep-verified before any edit:** `mujoco_compiler.py`'s `CompiledScaffold.step` has
+always computed `StepOutcome.reward`/`.reward_breakdown` from the scaffold's own compiled reward
+terms every step, but `rollout.py` discarded both — no code path anywhere in this repo ever read
+either field on the pipeline that produces a committed `RolloutBatch`. Separately, every batch this
+project has ever committed (7 run directories checked, 2026-08-09 through 2026-12-25) shows
+`success_rate=0.0`, with zero exceptions, consistent with the schema-agnostic random rollout policy
+never completing the task.
+
+**Implemented**
+([`increments/2026-12-26-reward-feedback-surfaced.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-26-reward-feedback-surfaced.md)):
+`RolloutBatch` gains two defaulted fields, `mean_reward`/`mean_reward_breakdown`, populated by
+`rollout.py` from the scaffold's own already-computed, previously-discarded per-step reward.
+`ScaffoldLoopConfig.show_reward_feedback: bool = False` (independent of the stagnation chain)
+surfaces these as one more structured-evidence bullet in the revision prompt when set, byte-for-byte
+identical to every existing call site when not. Zero new model calls either way; no gate/τ/rubric
+file touched. **162/162 `loop_research` tests pass** (158 prior + 4 new).
+
+A matched-pair live recheck against the real local-substitute provider
+([`increment_2026_12_26_recheck.py`](packages/research/loop_research/increment_2026_12_26_recheck.py))
+first reported `refutes_if`, but that was a bug: the script searched the diagnosis text for
+2-decimal-rounded numerals while the prompt actually renders 4-decimal precision, so no citation
+could ever match. Caught by reading the captured `diagnosis` text directly (it quoted
+`"-0.8165 per step"` verbatim); the check was fixed and rerun. **Corrected result, read from the
+committed run log:
+[`run.json`](.runs/loop_research/2026-12-26T14-36-27Z_increment-2026-12-26-recheck_6ef358/run.json):
+outcome confirms_if.** At revision 1 the `show_reward_feedback=True` arm's diagnosis names
+*"smoothness__j_elbow (mean -1.72)"* and *"progress__payload_center (+0.09)"* — exact term names
+with exact rendered values; at revision 2 it names *"contact__grip_center averages -0.395"* and
+*"smoothness__j_elbow velocity penalty (-0.129)"*. The matched (`False`) arm's corresponding
+diagnoses, which never saw these numbers, contain neither. G1 on the `True` arm's final scaffold:
+passed, score 1.0. The first, buggy run
+([`run.json`](.runs/loop_research/2026-12-26T14-29-38Z_increment-2026-12-26-recheck_a2fb06/run.json))
+is left committed as-is (`.runs/` is append-only) but its `outcome` field must not be read as this
+increment's result — full account in the increment's own §7.
+
+No `holdout-*` schema content read. `.runs/` history append-only (two new run directories, nothing
+rewritten); no Compose service added; no gate/τ/rubric criterion edited.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
@@ -230,7 +265,9 @@ Next.js + optional Electron shell                    FastAPI + RobotWorkspaceSDK
                                                         |
                                              packages/research
                                              strategies, prompts,
-                                             experiments, metrics, storage
+                                             experiments, metrics, storage,
+                                             loop_research (spec 012 — schema-conditioned
+                                             policy synthesis, self-contained)
 ```
 
 Allowed dependency directions:
@@ -328,10 +365,13 @@ apps/
 packages/
 ├── pipeline/                    shared deterministic robotics kernel
 └── research/                    loops, strategies, experiments, metrics, prompts, agent eval POC
+    └── loop_research/           spec 012 — TrainingScaffold, MuJoCo compiler, G1-G4 gates
 
 specs/                           Spec Kit feature directories and acceptance contracts
 tests/                           backend, pipeline, research, and frontend-contract tests
 evals/                           protected robot-design tasks plus trace/loop evaluation tooling
+├── policy_synthesis/dev/        spec 012 development schemas (dev-a; dev-b not yet added)
+└── policy_synthesis/holdout/    spec 012 held-out schemas — generalization test, untouched by design
 supabase/migrations/             hosted schema history and grammar catalog migrations
 docs/                            detailed GitBook-compatible documentation
 ```
