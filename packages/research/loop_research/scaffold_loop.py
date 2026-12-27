@@ -339,7 +339,26 @@ class ScaffoldLoopConfig:
     against its own reward; it only lets the model SEE whether its own weights and expressions are
     producing sane, non-degenerate magnitudes. `False` (the default) leaves `_REVISION_PROMPT`'s
     formatted text byte-for-byte identical to every existing call site; adds zero model calls
-    either way (same C6 pattern as every flag above)."""
+    either way (same C6 pattern as every flag above).
+
+    `reward_feedback_flag_smallest_term` is new (increment 2026-12-27): extends
+    `show_reward_feedback` rather than acting as an independent mechanism -- the eager validation
+    below raises if this is `True` while `show_reward_feedback` is `False`, since this flag has
+    nothing to attach to without the parent's own `mean_reward_breakdown` already being rendered.
+    2026-12-26's own increment (§5) named this exact gap on itself before any result was in: it
+    surfaces the per-term reward breakdown but tells the model nothing about what to do with it.
+    When both flags are `True` and `batch.mean_reward_breakdown` is non-empty,
+    `reward_feedback_line` gains one further clause naming the term whose mean contribution has
+    the smallest absolute value this batch -- `min(breakdown.items(), key=lambda kv: (abs(kv[1]),
+    kv[0]))`, ties broken alphabetically for determinism -- as a candidate the model should
+    consider reweighting or removing, because it moved the total least. This is a relative rank
+    over the batch's own numbers, not a hand-picked magnitude threshold: no new constant is
+    introduced, and nothing here edits a reward term itself (C1) -- it only names which existing
+    term, by the scaffold's own evidence, contributed least. Renders nothing when
+    `mean_reward_breakdown` is empty (e.g. the scaffold has zero reward terms, or
+    `show_reward_feedback` is off). `False` (the default) leaves `_REVISION_PROMPT`'s formatted
+    text byte-for-byte identical to every existing call site; adds zero model calls either way
+    (same C6 pattern as every flag above)."""
 
     max_revisions: int = 8
     episodes_per_batch: int = 64
@@ -359,6 +378,7 @@ class ScaffoldLoopConfig:
     stagnation_uncovered_nudge: bool = False
     stagnation_uncovered_nudge_prioritize_saturated: bool = False
     show_reward_feedback: bool = False
+    reward_feedback_flag_smallest_term: bool = False
 
 
 @dataclass(frozen=True)
@@ -746,6 +766,14 @@ def run_scaffold_loop(
             "no-op."
         )
 
+    if config.reward_feedback_flag_smallest_term and not config.show_reward_feedback:
+        raise ValueError(
+            "reward_feedback_flag_smallest_term=True has nothing to attach to when "
+            "show_reward_feedback is False (increment 2026-12-27): it extends the parent flag's "
+            "own reward_feedback_line rather than acting as an independent mechanism. Failing fast "
+            "on the nonsensical combination rather than letting it render as a silent no-op."
+        )
+
     schema_path = Path(schema_path)
     schema_digest = "sha256:" + hashlib.sha256(schema_path.read_bytes()).hexdigest()
     model, entities = load_model_and_entities(schema_path)
@@ -800,11 +828,31 @@ def run_scaffold_loop(
             # Increment 2026-12-26: computed unconditionally (cheap, no model call, pure read of
             # fields run_batch already populates) so the line is available either way; only
             # rendered into the prompt when the flag is on, below.
+            # Increment 2026-12-27: extends reward_feedback_line with the term whose mean
+            # contribution has the smallest absolute value this batch -- a relative rank over the
+            # batch's own numbers (ties broken alphabetically), not a hand-picked threshold. Zero
+            # new state, zero new model call, computed only from batch.mean_reward_breakdown
+            # (already bound above when the parent flag is on).
+            smallest_term_line = ""
+            if (
+                config.show_reward_feedback
+                and config.reward_feedback_flag_smallest_term
+                and batch.mean_reward_breakdown
+            ):
+                smallest_name, smallest_value = min(
+                    batch.mean_reward_breakdown.items(), key=lambda kv: (abs(kv[1]), kv[0])
+                )
+                smallest_term_line = (
+                    f" Of these, '{smallest_name}' contributed the least in magnitude this batch "
+                    f"({round(smallest_value, 4)}) -- consider reweighting or removing it rather "
+                    "than leaving it unchanged by default."
+                )
             reward_feedback_line = (
                 "\n- reward_feedback (mean per-step value of this scaffold's own reward terms "
                 "over the batch, never used to choose actions -- diagnostic only, not a training "
                 f"signal): mean_total={batch.mean_reward:.4f}, by_term="
                 f"{json.dumps({k: round(v, 4) for k, v in batch.mean_reward_breakdown.items()})}"
+                f"{smallest_term_line}"
                 if config.show_reward_feedback
                 else ""
             )

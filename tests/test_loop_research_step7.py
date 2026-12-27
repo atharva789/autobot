@@ -1780,3 +1780,137 @@ def test_show_reward_feedback_adds_zero_model_calls() -> None:
 
     shown, hidden = run(True), run(False)
     assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]
+
+
+def test_reward_feedback_flag_smallest_term_requires_show_reward_feedback() -> None:
+    """Increment 2026-12-27: this flag has nothing to attach to (no base `reward_feedback_line`
+    text) when `show_reward_feedback` is `False`, even with everything else at default -- must
+    fail fast, before any model call, same pattern as every other eager-validation check in this
+    file."""
+
+    config = ScaffoldLoopConfig(
+        reward_feedback_flag_smallest_term=True,
+        show_reward_feedback=False,
+    )
+    with patch.object(scaffold_loop, "_invoke", side_effect=AssertionError("must not be called")):
+        with pytest.raises(ValueError, match="reward_feedback_flag_smallest_term"):
+            run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+
+def test_reward_feedback_flag_smallest_term_names_the_smallest_magnitude_term() -> None:
+    """Three terms, smallest absolute value is `contact__s_touch_left` (-0.0434) -- smaller in
+    magnitude than both `progress__payload_center` (-0.08) and `smoothness__j_elbow` (0.15)."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json()]
+
+    def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+        return _stub_reward_batch(
+            -0.1234,
+            {
+                "progress__payload_center": -0.08,
+                "contact__s_touch_left": -0.0434,
+                "smoothness__j_elbow": 0.15,
+            },
+            batch_id=batch_id,
+        )
+
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+        config = ScaffoldLoopConfig(
+            max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0,
+            show_reward_feedback=True, reward_feedback_flag_smallest_term=True,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    revision_prompt = captured_prompts[1]
+    assert "'contact__s_touch_left' contributed the least in magnitude" in revision_prompt
+    assert "(-0.0434)" in revision_prompt
+    assert "progress__payload_center" not in revision_prompt.split("contributed the least")[1].split(".")[0]
+
+
+def test_reward_feedback_flag_smallest_term_breaks_ties_alphabetically() -> None:
+    """Two terms tied at the same absolute value (-0.05, 0.05) -- the alphabetically-first name
+    must win deterministically, not depend on dict insertion order."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json()]
+
+    def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+        return _stub_reward_batch(
+            -0.1234,
+            {"zeta__term": 0.05, "alpha__term": -0.05},
+            batch_id=batch_id,
+        )
+
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+        config = ScaffoldLoopConfig(
+            max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0,
+            show_reward_feedback=True, reward_feedback_flag_smallest_term=True,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    assert "'alpha__term' contributed the least" in captured_prompts[1]
+
+
+def test_reward_feedback_flag_smallest_term_absent_without_the_flag() -> None:
+    """`False` (the default) must leave `_REVISION_PROMPT` byte-for-byte identical to
+    2026-12-26's own `show_reward_feedback=True` text -- same stub batch, only this flag differs."""
+
+    def run(flag: bool) -> tuple[scaffold_loop.ScaffoldLoopResult, list[str]]:
+        captured_prompts: list[str] = []
+        calls = [_initial_reply_json(), _revision_reply_json()]
+
+        def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+            return _stub_reward_batch(
+                -0.1234, {"progress__payload_center": -0.08}, batch_id=batch_id,
+            )
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+            captured_prompts.append(prompt), json.dumps(calls.pop(0))
+        )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+            config = ScaffoldLoopConfig(
+                max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0,
+                show_reward_feedback=True, reward_feedback_flag_smallest_term=flag,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config), captured_prompts
+
+    off_result, off_prompts = run(False)
+    assert off_result.status == "completed"
+    assert "contributed the least" not in off_prompts[1]
+
+    on_result, on_prompts = run(True)
+    assert off_prompts[1] != on_prompts[1]
+    assert off_prompts[1] == on_prompts[1].replace(
+        " Of these, 'progress__payload_center' contributed the least in magnitude this batch "
+        "(-0.08) -- consider reweighting or removing it rather than leaving it unchanged by "
+        "default.",
+        "",
+    )
+
+
+def test_reward_feedback_flag_smallest_term_adds_zero_model_calls() -> None:
+    """Mirrors every prior flag in this chain's own cost proof: fattens the existing revision
+    prompt, never adds a call, flag on or off."""
+
+    def run(flag: bool) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json()]
+
+        def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+            return _stub_reward_batch(-0.1234, {"progress__payload_center": -0.08}, batch_id=batch_id)
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))), \
+                patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+            config = ScaffoldLoopConfig(
+                max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0,
+                show_reward_feedback=True, reward_feedback_flag_smallest_term=flag,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    shown, hidden = run(True), run(False)
+    assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]

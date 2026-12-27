@@ -1,0 +1,84 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2026-12-27-reward-feedback-smallest-term-nudge.md.
+# Implemented and executed the same day this manifest was written (not left for a future firing),
+# following 2026-12-26's own precedent: no unexecuted backlog item was waiting, and the mechanism
+# is small and self-contained.
+purpose: research-proposal
+created: 2026-12-27
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-27-reward-feedback-smallest-term-nudge.md
+targets_gate: >
+  none directly -- extends 2026-12-26's show_reward_feedback mechanism, which named this exact
+  residual on itself (§5) before any result was in: it surfaces the per-term reward breakdown but
+  tells the model nothing about what to do with it. One level below G2/G3 (loop-contract.md C3),
+  not an independent new thread and not stacked on the unrelated 2026-12-14..2026-12-24
+  stagnation/uncovered-entity chain.
+tau_source: not applicable -- this mechanism does not touch structural_diff/tau.
+motivating_run: not a single run; grep across packages/research/loop_research/*.py confirms no
+  code computed a rank or extremum over RolloutBatch.mean_reward_breakdown before this increment.
+motivating_observation: >
+  scaffold_loop.py's reward_feedback_line (increment 2026-12-26) renders mean_total and the full
+  by_term breakdown as one JSON blob but names no term as more or less significant than any other.
+  2026-12-26's own §5 named the resulting gap before any result was in: "this increment makes it
+  structurally possible for a future mechanism to feed mean_reward_breakdown back as a nudge ...
+  that would be a reasonable next increment, but is not attempted here." This manifest attempts it:
+  name whichever term the batch's own evidence ranks lowest in magnitude, as a candidate to
+  reconsider.
+change:
+  file: packages/research/loop_research/scaffold_loop.py
+  status: implemented 2026-12-27
+  description: >
+    New opt-in ScaffoldLoopConfig field reward_feedback_flag_smallest_term: bool = False,
+    requiring show_reward_feedback=True (eager validation, same fail-fast pattern as every other
+    flag-requires-its-parent check in this file). When both are True and
+    batch.mean_reward_breakdown is non-empty, reward_feedback_line gains one further sentence
+    naming the term with the smallest absolute value (min(breakdown.items(), key=lambda kv:
+    (abs(kv[1]), kv[0]))) and suggesting the model reconsider reweighting or removing it. A
+    relative rank over the batch's own numbers, not a hand-picked threshold -- no new constant
+    introduced. Renders nothing when the breakdown is empty. No gate/tau/diff-formula/contract
+    file touched; RolloutBatch.mean_reward_breakdown read, never written.
+method: >
+  Matched pair of live runs on dev-a, show_reward_feedback=True on both arms (required), differing
+  only in reward_feedback_flag_smallest_term, same max_revisions/episodes_per_batch/step_budget/
+  seed shape as every prior recheck in this project for comparability. Unlike 2026-12-26's own
+  free-text diagnosis check, this recheck reads the actual structured TrainingScaffold.reward_terms
+  the loop produces: for each arm, at every revision where that batch's breakdown is non-empty,
+  compute the smallest-magnitude term (same rule the mechanism itself uses, computed for both arms
+  even though only the True arm's model sees it) and check whether the very next scaffold
+  reconsiders it (removed, or |weight| strictly smaller). Compares the two arms' reconsideration
+  rates across their own eligible revisions.
+confirms_if: >
+  The named (True) arm reconsiders its own named smallest term in a strictly greater fraction of
+  eligible revisions than the matched (False) arm reconsiders its own unnamed smallest term.
+refutes_if: >
+  The named arm's reconsideration rate is no greater than the matched arm's -- naming the term
+  produced no detectable difference in how often it gets reconsidered.
+cost_estimate_usd: 0.0
+status: executed
+executed: 2026-12-27
+result_run: .runs/loop_research/2026-12-27T14-28-38Z_increment-2026-12-27-recheck_ccd88f/run.json
+outcome: refutes_if
+outcome_note: >
+  Implemented reward_feedback_flag_smallest_term exactly per the change description above (5 new
+  tests, 167/167 loop_research tests pass). Executed the matched-pair live recheck via
+  increment_2026_12_27_recheck.py: show_reward_feedback=True on both arms, differing only in
+  reward_feedback_flag_smallest_term, same shared config shape as every prior recheck. Both arms
+  completed all 3 revisions. The named arm reconsidered its own named smallest term in 1/3
+  eligible revisions (rate 0.333); the matched arm, independently, reconsidered its own unnamed
+  smallest term in 1/3 eligible revisions (rate 0.333) -- tied, not named > matched, so
+  confirms_if is not met. Outcome: refutes_if. Honest observation beyond the pre-registered check:
+  every smallest term identified this run had a near-zero or exactly-zero value (a dead term, not
+  merely a relatively smallest one among substantial terms), a plausible explanation for why
+  naming it added no detectable lift -- named in the increment's own §7 rather than absorbed
+  silently. G1 on the named arm's final scaffold: passed=True, score=1.0 (no regression). Full
+  detail in the increment's own §7 (added 2026-12-27).
+note: >
+  Proposed and implemented same day (no unexecuted backlog item was waiting), following
+  2026-12-26's own precedent rather than the propose/day-N, execute/day-N+1 split used
+  2026-11-09 through 2026-12-24. Build order remains 7/8 (step 8 externally blocked on
+  evals/policy_synthesis/holdout/, not read beyond the pre-existing filename listing other
+  firings already flagged). No gate/tau/rubric criterion touched; structural_diff.py/tau.py/
+  g1.py untouched. No holdout-* schema content read. .runs/ history appended only. No Compose
+  service added.

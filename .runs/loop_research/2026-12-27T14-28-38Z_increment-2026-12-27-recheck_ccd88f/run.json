@@ -1,0 +1,168 @@
+{
+  "run_id": "2026-12-27T14-28-38Z_increment-2026-12-27-recheck_ccd88f",
+  "git_sha": "8592f31b37c808a6d306ae1b5cf09daa104615d2",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_137678e6af19",
+    "sc_bee36fcab9e4",
+    "sc_9af0679fa2cd",
+    "sc_62bf0b084aac",
+    "sc_0e7e3e161d19",
+    "sc_aef9f4700b21",
+    "sc_f6348e79d4df",
+    "sc_c1aec7d9689a"
+  ],
+  "batches": [
+    "rb_6e39b3c8d7df",
+    "rb_89caba6af171",
+    "rb_4863664ba5c7",
+    "rb_8e7afc3976e4",
+    "rb_c2bf80f8c973",
+    "rb_015b8966212c"
+  ],
+  "gates": [
+    {
+      "gate": "G1",
+      "scaffold_id": "sc_62bf0b084aac",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 15,
+        "total": 15,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "named_arm": {
+        "cheap": 4,
+        "frontier": 1
+      },
+      "matched_arm": {
+        "cheap": 4,
+        "frontier": 0
+      }
+    },
+    "wall_clock_s": 227.88,
+    "note": "local claude-code/haiku+sonnet substitute provider (routines/registry.md 'Local substitute mode'); this project's own cost accounting reports usd_total=0.0 for this provider."
+  },
+  "replay": {
+    "loop": "scaffold_v1",
+    "task_text": "lift the payload to shelf height",
+    "cheap_model": "claude-code/haiku",
+    "frontier_model": "claude-code/sonnet",
+    "shared_config": {
+      "max_revisions": 3,
+      "episodes_per_batch": 4,
+      "step_budget": 60,
+      "seed": 23
+    },
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b"
+  },
+  "manifest_path": null,
+  "control": {
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-12-27-reward-feedback-smallest-term-nudge.md",
+    "queue_manifest": "experiments/queue/2026-12-27.yaml",
+    "named_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "status": "completed",
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 1
+      },
+      "eligible_revisions": [
+        {
+          "revision": 1,
+          "term": "bonus__shelf_target",
+          "value": 0.0,
+          "reconsidered": false
+        },
+        {
+          "revision": 2,
+          "term": "bonus__shelf_target",
+          "value": 0.0,
+          "reconsidered": true
+        },
+        {
+          "revision": 3,
+          "term": "contact__s_touch_left",
+          "value": 0.0,
+          "reconsidered": false
+        }
+      ],
+      "reconsideration_rate": 0.3333333333333333
+    },
+    "matched_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "status": "completed",
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 0
+      },
+      "eligible_revisions": [
+        {
+          "revision": 1,
+          "term": "contact__s_touch_left",
+          "value": 0.0,
+          "reconsidered": true
+        },
+        {
+          "revision": 2,
+          "term": "effort__m_finger_right",
+          "value": -0.00096,
+          "reconsidered": false
+        },
+        {
+          "revision": 3,
+          "term": "effort__m_finger_right",
+          "value": -0.0009,
+          "reconsidered": false
+        }
+      ],
+      "reconsideration_rate": 0.3333333333333333
+    },
+    "g1_on_final_named_scaffold": {
+      "gate": "G1",
+      "scaffold_id": "sc_62bf0b084aac",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 15,
+        "total": 15,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    },
+    "confirms_if_met": false,
+    "refutes_if_met": true,
+    "outcome": "refutes_if",
+    "outcome_detail": "named arm's reconsideration rate (0.333) was not strictly greater than the matched arm's (0.333) -- naming the smallest term produced no detectable difference in how often it (or its unnamed counterpart) gets reconsidered the very next revision. named_eligible=[{'revision': 1, 'term': 'bonus__shelf_target', 'value': 0.0, 'reconsidered': False}, {'revision': 2, 'term': 'bonus__shelf_target', 'value': 0.0, 'reconsidered': True}, {'revision': 3, 'term': 'contact__s_touch_left', 'value': 0.0, 'reconsidered': False}], matched_eligible=[{'revision': 1, 'term': 'contact__s_touch_left', 'value': 0.0, 'reconsidered': True}, {'revision': 2, 'term': 'effort__m_finger_right', 'value': -0.00096, 'reconsidered': False}, {'revision': 3, 'term': 'effort__m_finger_right', 'value': -0.0009, 'reconsidered': False}]. A valid, publishable negative result -- per the increment's own \u00a75, this would mean the model does not act on a specifically-named least-contributing term any more than it would reconsider some term anyway in the course of an ordinary revision.",
+    "note": "single-dimension recheck of ScaffoldLoopConfig.reward_feedback_flag_smallest_term only (show_reward_feedback=True required on both arms; every other flag at its default). No gate threshold, tau derivation, diff formula, or rubric criterion edited."
+  }
+}
