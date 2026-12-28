@@ -358,7 +358,24 @@ class ScaffoldLoopConfig:
     `mean_reward_breakdown` is empty (e.g. the scaffold has zero reward terms, or
     `show_reward_feedback` is off). `False` (the default) leaves `_REVISION_PROMPT`'s formatted
     text byte-for-byte identical to every existing call site; adds zero model calls either way
-    (same C6 pattern as every flag above)."""
+    (same C6 pattern as every flag above).
+
+    `reward_feedback_show_trend` is new (increment 2026-12-28): an independent sibling of
+    `reward_feedback_flag_smallest_term` under the same parent -- the eager validation below
+    raises if this is `True` while `show_reward_feedback` is `False`, since this flag has nothing
+    to attach to without the parent's own `reward_feedback_line` already being rendered. It does
+    not touch, read, or depend on `reward_feedback_flag_smallest_term`; the two compose in any
+    combination. `mean_reward` (2026-12-26) was previously read only as the current batch's own
+    isolated snapshot -- grep-verified before this increment that no call site anywhere compared
+    it against a previous batch, unlike `stagnation_feedback_line`'s own `scaffolds[-2]`/
+    `scaffolds[-1]` structural-diff comparison on the same kind of ordered, append-only list.
+    When both flags are `True` and a previous batch exists (`len(batches) >= 2`), the line gains a
+    clause naming whether this batch's `mean_reward` increased, decreased, or stayed the same
+    relative to `batches[-2].mean_reward`, and by how much -- `batches[-2]` is already bound and
+    requires no new state or model call. Renders nothing on the first batch (no previous batch
+    exists) or when `show_reward_feedback` is `False`. `False` (the default) leaves
+    `_REVISION_PROMPT`'s formatted text byte-for-byte identical to every existing call site; adds
+    zero model calls either way (same C6 pattern as every flag above)."""
 
     max_revisions: int = 8
     episodes_per_batch: int = 64
@@ -379,6 +396,7 @@ class ScaffoldLoopConfig:
     stagnation_uncovered_nudge_prioritize_saturated: bool = False
     show_reward_feedback: bool = False
     reward_feedback_flag_smallest_term: bool = False
+    reward_feedback_show_trend: bool = False
 
 
 @dataclass(frozen=True)
@@ -774,6 +792,14 @@ def run_scaffold_loop(
             "on the nonsensical combination rather than letting it render as a silent no-op."
         )
 
+    if config.reward_feedback_show_trend and not config.show_reward_feedback:
+        raise ValueError(
+            "reward_feedback_show_trend=True has nothing to attach to when show_reward_feedback "
+            "is False (increment 2026-12-28): it extends the parent flag's own "
+            "reward_feedback_line rather than acting as an independent mechanism. Failing fast on "
+            "the nonsensical combination rather than letting it render as a silent no-op."
+        )
+
     schema_path = Path(schema_path)
     schema_digest = "sha256:" + hashlib.sha256(schema_path.read_bytes()).hexdigest()
     model, entities = load_model_and_entities(schema_path)
@@ -847,12 +873,28 @@ def run_scaffold_loop(
                     f"({round(smallest_value, 4)}) -- consider reweighting or removing it rather "
                     "than leaving it unchanged by default."
                 )
+            # Increment 2026-12-28: an independent sibling of the smallest-term clause above,
+            # under the same parent flag -- names whether this batch's own mean_reward moved up
+            # or down relative to the *previous* batch, the same scaffolds[-2]/scaffolds[-1]-style
+            # parent/child comparison stagnation_feedback_line already applies to structural diff,
+            # applied here to a field (mean_reward) nothing in this module had compared across
+            # revisions before. Zero new state, zero new model call: batches[-2] is already bound
+            # by the time batches[-1] exists.
+            trend_line = ""
+            if config.show_reward_feedback and config.reward_feedback_show_trend and len(batches) >= 2:
+                prev_mean = batches[-2].mean_reward
+                delta = batch.mean_reward - prev_mean
+                direction = "increased" if delta > 0 else ("decreased" if delta < 0 else "stayed the same")
+                trend_line = (
+                    f" Relative to the previous revision's batch (mean_total={prev_mean:.4f}), "
+                    f"this batch's mean reward {direction} by {abs(delta):.4f}."
+                )
             reward_feedback_line = (
                 "\n- reward_feedback (mean per-step value of this scaffold's own reward terms "
                 "over the batch, never used to choose actions -- diagnostic only, not a training "
                 f"signal): mean_total={batch.mean_reward:.4f}, by_term="
                 f"{json.dumps({k: round(v, 4) for k, v in batch.mean_reward_breakdown.items()})}"
-                f"{smallest_term_line}"
+                f"{trend_line}{smallest_term_line}"
                 if config.show_reward_feedback
                 else ""
             )

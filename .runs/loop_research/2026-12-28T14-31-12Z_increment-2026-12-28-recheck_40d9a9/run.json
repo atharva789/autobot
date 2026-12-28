@@ -1,0 +1,150 @@
+{
+  "run_id": "2026-12-28T14-31-12Z_increment-2026-12-28-recheck_40d9a9",
+  "git_sha": "aba15b52a64cb43c5f7aab92966b7cc2ee912091",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_1b6b5dcc9407",
+    "sc_6673ca5e1617",
+    "sc_eabac5935900",
+    "sc_4e571040fed3",
+    "sc_17a37f64348d",
+    "sc_6f4b4f266c0c",
+    "sc_fb114bdff682",
+    "sc_0bf4f9a68991"
+  ],
+  "batches": [
+    "rb_64b1f1eb9c11",
+    "rb_972d3384e1b5",
+    "rb_134d58544a31",
+    "rb_208d247fef7f",
+    "rb_214080347d75",
+    "rb_6facd07b1026"
+  ],
+  "gates": [
+    {
+      "gate": "G1",
+      "scaffold_id": "sc_4e571040fed3",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 27,
+        "total": 27,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "named_arm": {
+        "cheap": 4,
+        "frontier": 0
+      },
+      "matched_arm": {
+        "cheap": 4,
+        "frontier": 0
+      }
+    },
+    "wall_clock_s": 265.79,
+    "note": "local claude-code/haiku+sonnet substitute provider (routines/registry.md 'Local substitute mode'); this project's own cost accounting reports usd_total=0.0 for this provider."
+  },
+  "replay": {
+    "loop": "scaffold_v1",
+    "task_text": "lift the payload to shelf height",
+    "cheap_model": "claude-code/haiku",
+    "frontier_model": "claude-code/sonnet",
+    "shared_config": {
+      "max_revisions": 3,
+      "episodes_per_batch": 4,
+      "step_budget": 60,
+      "seed": 23
+    },
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b"
+  },
+  "manifest_path": null,
+  "control": {
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-12-28-reward-feedback-trend.md",
+    "queue_manifest": "experiments/queue/2026-12-28.yaml",
+    "named_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "status": "completed",
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 0
+      },
+      "regression_events": [
+        {
+          "batch_index": 2,
+          "prev_mean_reward": -1.131586,
+          "regressed_mean_reward": -1.283971,
+          "next_mean_reward": null,
+          "eligible": false,
+          "recovered": false
+        }
+      ],
+      "eligible_events": [],
+      "recovery_rate": null
+    },
+    "matched_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "status": "completed",
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 0
+      },
+      "regression_events": [
+        {
+          "batch_index": 2,
+          "prev_mean_reward": -0.786694,
+          "regressed_mean_reward": -0.795186,
+          "next_mean_reward": null,
+          "eligible": false,
+          "recovered": false
+        }
+      ],
+      "eligible_events": [],
+      "recovery_rate": null
+    },
+    "g1_on_final_named_scaffold": {
+      "gate": "G1",
+      "scaffold_id": "sc_4e571040fed3",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 27,
+        "total": 27,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    },
+    "confirms_if_met": false,
+    "refutes_if_met": false,
+    "outcome": "inconclusive",
+    "outcome_detail": "named arm status=completed (3 batches, regression events=[{'batch_index': 2, 'prev_mean_reward': -1.131586, 'regressed_mean_reward': -1.283971, 'next_mean_reward': None, 'eligible': False, 'recovered': False}]), matched arm status=completed (3 batches, regression events=[{'batch_index': 2, 'prev_mean_reward': -0.786694, 'regressed_mean_reward': -0.795186, 'next_mean_reward': None, 'eligible': False, 'recovered': False}]) -- neither arm produced a single eligible reward regression to check recovery from.",
+    "note": "single-dimension recheck of ScaffoldLoopConfig.reward_feedback_show_trend only (show_reward_feedback=True required on both arms; every other flag at its default). No gate threshold, tau derivation, diff formula, or rubric criterion edited."
+  }
+}

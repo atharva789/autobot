@@ -1,0 +1,34 @@
+{
+  "batch_id": "rb_134d58544a31",
+  "scaffold_id": "sc_eabac5935900",
+  "episodes": 4,
+  "step_budget": 60,
+  "success_rate": 0.0,
+  "termination_histogram": {
+    "payload_dropped": 4
+  },
+  "contact_events": {
+    "2_pad_left": 6
+  },
+  "joint_saturation": {
+    "j_base_yaw": 0.0,
+    "j_shoulder": 0.0,
+    "j_elbow": 0.0,
+    "j_wrist": 0.0,
+    "j_finger_left": 0.010869565217391304,
+    "j_finger_right": 0.021739130434782608
+  },
+  "seed": 25,
+  "wall_clock_s": 0.048240884000051665,
+  "trace_uri": null,
+  "mean_reward": -1.2839711977528367,
+  "mean_reward_breakdown": {
+    "progress__payload": 0.0761679,
+    "alignment__payload_center": -0.07500000000000007,
+    "alignment__grip_center": -0.6801889180282087,
+    "contact__s_touch_left": 0.0,
+    "effort__m_shoulder": -0.029264565865222903,
+    "smoothness__j_shoulder": -0.575685613859405,
+    "bonus__shelf_target": 0.0
+  }
+}

@@ -1914,3 +1914,167 @@ def test_reward_feedback_flag_smallest_term_adds_zero_model_calls() -> None:
 
     shown, hidden = run(True), run(False)
     assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]
+
+
+def test_reward_feedback_show_trend_requires_show_reward_feedback() -> None:
+    """Increment 2026-12-28: this flag has nothing to attach to (no base `reward_feedback_line`
+    text) when `show_reward_feedback` is `False`, even with everything else at default -- must
+    fail fast, before any model call, same pattern as every other eager-validation check in this
+    file."""
+
+    config = ScaffoldLoopConfig(
+        reward_feedback_show_trend=True,
+        show_reward_feedback=False,
+    )
+    with patch.object(scaffold_loop, "_invoke", side_effect=AssertionError("must not be called")):
+        with pytest.raises(ValueError, match="reward_feedback_show_trend"):
+            run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+
+def test_reward_feedback_show_trend_absent_on_first_batch() -> None:
+    """No previous batch exists when the *second* prompt (first revision) is built -- the trend
+    clause must not render there even with the flag on, only from the third prompt onward."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json()]
+
+    def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+        return _stub_reward_batch(-0.1234, {"progress__payload_center": -0.08}, batch_id=batch_id)
+
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+        config = ScaffoldLoopConfig(
+            max_revisions=1, episodes_per_batch=2, step_budget=40, seed=0,
+            show_reward_feedback=True, reward_feedback_show_trend=True,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    assert "Relative to the previous revision's batch" not in captured_prompts[1]
+
+
+def test_reward_feedback_show_trend_names_increase_and_decrease() -> None:
+    """Three revisions: batch0 mean_reward=-0.5, batch1=-0.2 (increased, delta 0.3) -- the third
+    prompt (built from batches[-2]=batch0, batches[-1]=batch1) must say "increased" with that
+    delta. A second, independent run with batch1=-0.8 (decreased from -0.5) must say
+    "decreased"."""
+
+    def run(second_mean: float) -> list[str]:
+        captured_prompts: list[str] = []
+        calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+        means = [-0.5, second_mean]
+
+        def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+            return _stub_reward_batch(means.pop(0), {"progress__payload_center": -0.08}, batch_id=batch_id)
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+            captured_prompts.append(prompt), json.dumps(calls.pop(0))
+        )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+            config = ScaffoldLoopConfig(
+                max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+                show_reward_feedback=True, reward_feedback_show_trend=True,
+            )
+            result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+        assert result.status == "completed"
+        return captured_prompts
+
+    increased_prompts = run(-0.2)
+    third_prompt = increased_prompts[2]
+    assert "Relative to the previous revision's batch (mean_total=-0.5000)" in third_prompt
+    assert "mean reward increased by 0.3000" in third_prompt
+
+    decreased_prompts = run(-0.8)
+    assert "mean reward decreased by 0.3000" in decreased_prompts[2]
+
+
+def test_reward_feedback_show_trend_absent_without_the_flag() -> None:
+    """`False` (the default) must leave `_REVISION_PROMPT` byte-for-byte identical to
+    2026-12-26's own `show_reward_feedback=True` text -- same stub batches, only this flag
+    differs."""
+
+    def run(flag: bool) -> tuple[scaffold_loop.ScaffoldLoopResult, list[str]]:
+        captured_prompts: list[str] = []
+        calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+        means = [-0.5, -0.2]
+
+        def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+            return _stub_reward_batch(means.pop(0), {"progress__payload_center": -0.08}, batch_id=batch_id)
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+            captured_prompts.append(prompt), json.dumps(calls.pop(0))
+        )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+            config = ScaffoldLoopConfig(
+                max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+                show_reward_feedback=True, reward_feedback_show_trend=flag,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config), captured_prompts
+
+    off_result, off_prompts = run(False)
+    assert off_result.status == "completed"
+    assert "Relative to the previous revision's batch" not in off_prompts[2]
+
+    on_result, on_prompts = run(True)
+    assert off_prompts[2] != on_prompts[2]
+    assert off_prompts[2] == on_prompts[2].replace(
+        " Relative to the previous revision's batch (mean_total=-0.5000), this batch's mean "
+        "reward increased by 0.3000.",
+        "",
+    )
+
+
+def test_reward_feedback_show_trend_adds_zero_model_calls() -> None:
+    """Mirrors every prior flag in this chain's own cost proof: fattens the existing revision
+    prompt, never adds a call, flag on or off."""
+
+    def run(flag: bool) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+        means = [-0.5, -0.2]
+
+        def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+            return _stub_reward_batch(means.pop(0), {"progress__payload_center": -0.08}, batch_id=batch_id)
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))), \
+                patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+            config = ScaffoldLoopConfig(
+                max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+                show_reward_feedback=True, reward_feedback_show_trend=flag,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    shown, hidden = run(True), run(False)
+    assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]
+
+
+def test_reward_feedback_show_trend_composes_independently_with_smallest_term() -> None:
+    """Both sibling flags on together: both clauses must appear, in trend-then-smallest-term
+    order, and neither flag's own test-proven text changes shape from being combined with the
+    other."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+    means = [-0.5, -0.2]
+
+    def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+        return _stub_reward_batch(
+            means.pop(0),
+            {"progress__payload_center": -0.08, "contact__s_touch_left": -0.0434},
+            batch_id=batch_id,
+        )
+
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+        config = ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+            show_reward_feedback=True,
+            reward_feedback_show_trend=True,
+            reward_feedback_flag_smallest_term=True,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    third_prompt = captured_prompts[2]
+    assert "mean reward increased by 0.3000" in third_prompt
+    assert "'contact__s_touch_left' contributed the least in magnitude" in third_prompt
+    assert third_prompt.index("mean reward increased") < third_prompt.index("contributed the least")

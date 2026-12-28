@@ -1,0 +1,209 @@
+{
+  "scaffold_id": "sc_17a37f64348d",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__shelf_target",
+      "weight": 1.0,
+      "expression": "-abs(site.payload_center.pos.z - site.shelf_target.pos.z)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Dense shaping that drives payload_center height toward the shelf_target site height, which is the task's goal state."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.3,
+      "expression": "clamp(sensor.s_touch_left, 0, 1) * clamp(joint.j_finger_left.qpos, 0, 1)",
+      "symbols": [
+        "sensor.s_touch_left",
+        "joint.j_finger_left.qpos"
+      ],
+      "rationale": "Rewards a closed left finger only while the left touch sensor reports contact, so the policy learns a real grasp rather than an open-hand lift. Assumes positive j_finger_left.qpos means closed."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 0.5,
+      "expression": "-abs(site.grip_center.pos.x - site.payload_center.pos.x) - abs(site.grip_center.pos.y - site.payload_center.pos.y)",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y"
+      ],
+      "rationale": "Keeps the grip site horizontally centered over the payload in x and y, so the lift is balanced and the grasp stays on the payload."
+    },
+    {
+      "name": "safety__grip_center",
+      "weight": 0.5,
+      "expression": "-clamp(abs(site.grip_center.pos.z - site.payload_center.pos.z) - 0.05, 0, 1)",
+      "symbols": [
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Penalizes vertical separation between grip and payload beyond a 5 cm tolerance, an early warning of slip before the termination fires."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.02,
+      "expression": "-abs(actuator.m_shoulder.ctrl)",
+      "symbols": [
+        "actuator.m_shoulder.ctrl"
+      ],
+      "rationale": "Penalizes shoulder control effort so the policy does not saturate the main lift actuator."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": 0.02,
+      "expression": "-abs(actuator.m_elbow.ctrl)",
+      "symbols": [
+        "actuator.m_elbow.ctrl"
+      ],
+      "rationale": "Penalizes elbow control effort, the second lift actuator, to keep the lift energy-efficient."
+    },
+    {
+      "name": "effort__m_wrist",
+      "weight": 0.01,
+      "expression": "-abs(actuator.m_wrist.ctrl)",
+      "symbols": [
+        "actuator.m_wrist.ctrl"
+      ],
+      "rationale": "Penalizes wrist control effort so the wrist stays quiet during the lift and does not add unnecessary motion."
+    },
+    {
+      "name": "smoothness__j_shoulder",
+      "weight": 0.01,
+      "expression": "-abs(joint.j_shoulder.qvel)",
+      "symbols": [
+        "joint.j_shoulder.qvel"
+      ],
+      "rationale": "Penalizes shoulder joint velocity to discourage jerky lifts that could shake the payload loose."
+    },
+    {
+      "name": "stability__j_base_yaw",
+      "weight": 0.05,
+      "expression": "-abs(joint.j_base_yaw.qpos) - abs(joint.j_base_yaw.qvel)",
+      "symbols": [
+        "joint.j_base_yaw.qpos",
+        "joint.j_base_yaw.qvel"
+      ],
+      "rationale": "Keeps the base yaw near its neutral pose and still, so the arm lifts in a fixed plane toward the shelf without swinging the payload."
+    },
+    {
+      "name": "bonus__payload_center",
+      "weight": 2.0,
+      "expression": "clamp(1 - abs(site.payload_center.pos.z - site.shelf_target.pos.z) / 0.03, 0, 1)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Sparse-ish completion bonus that ramps to full value within 3 cm of shelf height, marking the goal region clearly."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "abs(site.payload_center.pos.z - site.shelf_target.pos.z) < 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "slip_grip_center",
+      "predicate": "abs(site.grip_center.pos.z - site.payload_center.pos.z) > 0.08",
+      "symbols": [
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "payload_slipped"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "payload_mass_kg",
+      "range": [
+        0.05,
+        0.1
+      ],
+      "advance_when": "success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "payload_mass_kg",
+      "range": [
+        0.05,
+        0.5
+      ],
+      "advance_when": "success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "shelf_height_offset_m",
+      "range": [
+        -0.01,
+        0.01
+      ],
+      "advance_when": "success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "shelf_height_offset_m",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "advance_when": "success rate >= 0.75 over the last 500 episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass_kg",
+      "range": [
+        0.05,
+        0.5
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_start_x_m",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset_m",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "grip_friction",
+      "range": [
+        0.6,
+        1.2
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": null,
+  "motivating_batch_id": null
+}
