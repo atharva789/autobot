@@ -53,59 +53,21 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-28** · build order: still 7/8 · implemented and executed a follow-on reward-feedback
-mechanism — outcome **inconclusive** (honest, reason named)
+**2026-12-29** · build order: still 7/8 · no new experiment — infra escalation instead (see
+[registry](routines/registry.md) for full detail; kept short here on purpose)
 
-This firing checked `origin/routine/experiments` and PR #6 before reading anything else — after
-first duplicating this exact mistake against a stale `master`-only view (built a from-scratch
-`compiler.py`/baseline/CEM demo for build order "step 1," which the fetch-and-diff step then
-showed was already done and far surpassed on this branch; discarded via `git reset --hard
-origin/routine/experiments` before any push, per `daily-loop-research.v2.md`'s own step 0). PR #6
-is still open (draft, 166 commits, 93 comments, **148 days open**, zero human reviews).
-`experiments/queue/2026-12-27.yaml` was already `executed`, with no unexecuted item waiting, so
-today proposed a new, independent sibling mechanism rather than waiting on a backlog item.
-
-**Observation:** `stagnation_feedback_line` (2026-12-18) already compares `scaffolds[-2]` against
-`scaffolds[-1]` under `structural_diff` — a parent/child comparison on an ordered, append-only
-list. Grep-verified before any edit (`grep -n "mean_reward\b" scaffold_loop.py`) that
-`RolloutBatch.mean_reward`, the *same kind* of append-only list (`batches`), was read exactly once
-anywhere in the loop — as the current batch's own isolated snapshot, never compared to a previous
-batch. A model revising a scaffold could not tell whether its own last edit raised or lowered the
-batch's own reward.
-
-**Implemented**
-([`increments/2026-12-28-reward-feedback-trend.md`](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-28-reward-feedback-trend.md)):
-`ScaffoldLoopConfig.reward_feedback_show_trend: bool = False`, requiring `show_reward_feedback=True`
-— an independent sibling of 2026-12-27's `reward_feedback_flag_smallest_term` under the same
-parent, composable with it in either combination. When set and a previous batch exists
-(`len(batches) >= 2`), `reward_feedback_line` names whether this batch's `mean_reward` increased,
-decreased, or stayed the same relative to `batches[-2].mean_reward`, and by how much. Byte-identical
-to existing behavior when off; zero new model calls either way; no gate/τ/rubric file touched.
-**173/173 `loop_research` tests pass** (measured directly: `pytest tests/test_loop_research_g1.py
-tests/test_loop_research_scaffold.py tests/test_loop_research_step{2,4,5,6,7}.py
-tests/test_loop_research_sim_worker.py tests/test_loop_research_vocabulary_reuse.py`, 7 of which
-are the new tests this increment adds to `test_loop_research_step7.py`).
-
-A matched-pair live recheck against the real local-substitute provider
-([`increment_2026_12_28_recheck.py`](packages/research/loop_research/increment_2026_12_28_recheck.py))
-read the actual structured `RolloutBatch.mean_reward` sequence each arm produced — a mechanical
-check, not free-text matching: does the very next revision's batch *recover* (raise `mean_reward`
-back above) a batch that regressed. **Result, read from the committed run log:
-[`run.json`](.runs/loop_research/2026-12-28T14-31-12Z_increment-2026-12-28-recheck_40d9a9/run.json):
-outcome inconclusive.** Both arms completed all 3 revisions (3 batches each, indices 0–2); each
-arm's only regression landed at `batch_index=2` (named arm: -1.131586 → -1.283971; matched arm:
--0.786694 → -0.795186) — neither eligible under the recheck's own definition, since eligibility
-needs `batches[i+1]` and there is no `batches[3]` at `max_revisions=3`. No recovery-rate comparison
-was possible either way. G1 on the named arm's final scaffold: passed, score 1.0. Honest
-observation beyond the pre-registered check: this is a design-budget artifact of the recheck
-script, not the mechanism — `max_revisions=3` only ever yields 3 batches, so a last-index
-regression (which happened, independently, in both arms this run) can never be eligible regardless
-of flag or arm. Named as the concrete residual for whichever increment follows: a future recheck
-of this flag needs a larger `max_revisions` or an eligibility precondition check. Not rerun at a
-different seed or budget looking for an eligible pair.
-
-No `holdout-*` schema content read. `.runs/` history append-only (one new run directory, nothing
-rewritten); no Compose service added; no gate/τ/rubric criterion edited.
+This firing hit the same stale-bootstrap near-miss this journal has now logged roughly 38 times
+since 2026-08-02 (began a duplicate step-1 build against a bare `master` checkout; discarded it
+once `git fetch` + `gh api` surfaced PR #6 — **168 commits, 94 comments, 149 days open, 0 human
+reviews**, all four pulled fresh today). No backlog item was waiting
+(`experiments/queue/2026-12-28.yaml` already `executed`), and this firing chose not to start a new
+research increment, spending today's budget instead on confirming — via `get_trigger` — that the
+scheduled task's stored prompt is still unfixed (unchanged since 2026-10-27, despite two prior
+push notifications), and drafting a ready-to-paste replacement prompt
+([registry, "Recommended trigger-prompt fix"](routines/registry.md#recommended-trigger-prompt-fix-drafted-2026-12-29-not-applied))
+that a human can apply directly. No gate/τ/rubric file touched. No `holdout-*` schema content
+read beyond the already-flagged placeholder-README pattern. `.runs/` history untouched — nothing
+new committed today.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
