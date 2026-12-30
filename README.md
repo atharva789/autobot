@@ -53,21 +53,22 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-29** · build order: still 7/8 · no new experiment — infra escalation instead (see
-[registry](routines/registry.md) for full detail; kept short here on purpose)
+**2026-12-30** · build order: still 7/8 · no new experiment — another duplicate-build near-miss,
+caught before any commit (see [registry](routines/registry.md) for full detail; kept short here on
+purpose)
 
-This firing hit the same stale-bootstrap near-miss this journal has now logged roughly 38 times
-since 2026-08-02 (began a duplicate step-1 build against a bare `master` checkout; discarded it
-once `git fetch` + `gh api` surfaced PR #6 — **168 commits, 94 comments, 149 days open, 0 human
-reviews**, all four pulled fresh today). No backlog item was waiting
-(`experiments/queue/2026-12-28.yaml` already `executed`), and this firing chose not to start a new
-research increment, spending today's budget instead on confirming — via `get_trigger` — that the
-scheduled task's stored prompt is still unfixed (unchanged since 2026-10-27, despite two prior
-push notifications), and drafting a ready-to-paste replacement prompt
-([registry, "Recommended trigger-prompt fix"](routines/registry.md#recommended-trigger-prompt-fix-drafted-2026-12-29-not-applied))
-that a human can apply directly. No gate/τ/rubric file touched. No `holdout-*` schema content
-read beyond the already-flagged placeholder-README pattern. `.runs/` history untouched — nothing
-new committed today.
+This firing hit the same stale-bootstrap near-miss roughly 40 times running since 2026-08-02: began
+a duplicate step-1 (`TrainingScaffold` compiler-to-MuJoCo) build against a bare `master` checkout,
+ran it for real against freshly installed `mujoco` (18/18 tests passed, including a full rollout to
+termination), then discarded all of it once `git fetch` + `gh api` surfaced PR #6 — **170 commits,
+95 comments, 150 days open, 0 human reviews**, all four pulled fresh today. No backlog item was
+waiting (`experiments/queue/2026-12-28.yaml` already `executed`), and the scheduled task's stored
+prompt is still unfixed (`get_trigger`: unchanged since 2026-10-27, despite three prior push
+notifications, the latest 2026-12-29 with a ready-to-paste replacement still sitting unapplied in
+[registry, "Recommended trigger-prompt fix"](routines/registry.md#recommended-trigger-prompt-fix-drafted-2026-12-29-not-applied)).
+No fourth notification sent today — nothing about this specific finding is new since yesterday's.
+No gate/τ/rubric file touched. No `holdout-*` schema content read beyond the already-flagged
+placeholder-README pattern. `.runs/` history untouched — nothing new committed today.
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
