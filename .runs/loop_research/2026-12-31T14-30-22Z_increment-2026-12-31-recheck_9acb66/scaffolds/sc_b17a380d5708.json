@@ -1,0 +1,189 @@
+{
+  "scaffold_id": "sc_b17a380d5708",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload",
+      "weight": 2.0,
+      "expression": "min(body.payload.pos.z, site.shelf_target.pos.z)",
+      "symbols": [
+        "body.payload.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Unchanged. Progress is the only positive term with a meaningful mean (+0.152), and the payload-height signal is what the dropped-payload failure needs."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 0.05,
+      "expression": "0.0 - (abs(site.grip_center.pos.x - site.payload_center.pos.x) + abs(site.grip_center.pos.y - site.payload_center.pos.y) + abs(site.grip_center.pos.z - site.payload_center.pos.z))",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Weight reduced from 0.2 to 0.05. At 0.2 the mean was -0.149, which exceeded progress (+0.152), and the grip-to-payload offset is still shaped at this weight."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.5,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Unchanged in form. Its mean is 0.0 because the grasp is on the right pad and the only touch sensor is on the left, so this term cannot shape the grasp until a right-side contact sensor is added to the entity table. Flagged for the next schema revision."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.001,
+      "expression": "0.0 - abs(actuator.m_shoulder.force)",
+      "symbols": [
+        "actuator.m_shoulder.force"
+      ],
+      "rationale": "Unchanged. Its mean is -0.0005, which is negligible and not implicated in the drops."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": 0.001,
+      "expression": "0.0 - abs(actuator.m_elbow.force)",
+      "symbols": [
+        "actuator.m_elbow.force"
+      ],
+      "rationale": "Unchanged. Its mean is -0.0005, which is negligible and not implicated in the drops."
+    },
+    {
+      "name": "smoothness__j_wrist",
+      "weight": 0.01,
+      "expression": "0.0 - clamp(abs(joint.j_wrist.qvel), 0.0, 1.0)",
+      "symbols": [
+        "joint.j_wrist.qvel"
+      ],
+      "rationale": "Clamp reduced from 5.0 to 1.0. The previous mean of -0.0475 weighted implies the raw term was pinned near its clamp, so it was dominating the reward. The lower clamp caps the per-step penalty at 0.01."
+    },
+    {
+      "name": "smoothness__j_finger_left",
+      "weight": 0.01,
+      "expression": "0.0 - abs(joint.j_finger_left.qvel)",
+      "symbols": [
+        "joint.j_finger_left.qvel"
+      ],
+      "rationale": "Unchanged. j_finger_left shows 4.3% limit saturation, which supports keeping the grip-chatter penalty."
+    },
+    {
+      "name": "stability__j_base_yaw",
+      "weight": 0.01,
+      "expression": "0.0 - clamp(abs(joint.j_base_yaw.qpos), 0.0, 0.5)",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "rationale": "Weight reduced from 0.05 to 0.01 and the deviation clamped at 0.5 rad. The previous mean of -0.059 weighted with j_base_yaw saturation at 0.0 means the penalty was large even though the joint never hit its limit, and it moved most negative between batches."
+    },
+    {
+      "name": "bonus__shelf_target",
+      "weight": 5.0,
+      "expression": "clamp((body.payload.pos.z - site.shelf_target.pos.z + 0.03) / 0.03, 0.0, 1.0)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "rationale": "Unchanged. Its zero mean reflects that no episode reached the shelf band because the payload dropped, so the fix belongs upstream in grasp stability."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "body.payload.pos.z >= site.shelf_target.pos.z - 0.01",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "dropped_payload",
+      "predicate": "body.payload.pos.z < 0.05",
+      "symbols": [
+        "body.payload.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "shelf_height",
+      "range": [
+        0.4,
+        0.6
+      ],
+      "advance_when": "success rate >= 0.8 over the last 500 episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "shelf_height",
+      "range": [
+        0.6,
+        0.8
+      ],
+      "advance_when": "success rate >= 0.8 over the last 500 episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "shelf_height",
+      "range": [
+        0.4,
+        1.0
+      ],
+      "advance_when": "success rate >= 0.8 over the last 1000 episodes with payload_mass at its maximum range"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "shelf_height",
+      "range": [
+        0.4,
+        1.0
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.1,
+        1.0
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_offset_x",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "friction_grip",
+      "range": [
+        0.6,
+        1.2
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_3b6b1d425409",
+  "motivating_batch_id": "rb_bf29ce492986"
+}

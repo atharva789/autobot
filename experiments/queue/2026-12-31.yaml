@@ -1,0 +1,90 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2026-12-31-reward-feedback-term-trend.md.
+# Implemented and executed the same day this manifest was written, following
+# 2026-12-26/2026-12-27/2026-12-28's own precedent: no unexecuted backlog item was waiting, and
+# the mechanism is small and self-contained.
+purpose: research-proposal
+created: 2026-12-31
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-31-reward-feedback-term-trend.md
+targets_gate: >
+  none directly -- extends 2026-12-26's show_reward_feedback mechanism as a further independent
+  sibling of 2026-12-27's reward_feedback_flag_smallest_term and 2026-12-28's
+  reward_feedback_show_trend. One level below G2/G3 (loop-contract.md C3), not an independent new
+  thread.
+tau_source: not applicable -- this mechanism does not touch structural_diff/tau.
+motivating_run: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-28-reward-feedback-trend.md
+  §5 ("honest caveat"), written 2026-12-28 before that increment's own live recheck result was in:
+  named, on itself, that mean_reward is a weighted sum across every term, so its own "recovery"
+  check says nothing about which specific term regressed or improved. That increment's live
+  recheck (.runs/loop_research/2026-12-28T14-31-12Z_increment-2026-12-28-recheck_40d9a9/run.json)
+  then separately came back inconclusive for an unrelated, structural reason (both arms' only
+  regression landed at the terminal, ineligible batch index) -- this manifest does not revisit
+  that budget artifact; it builds the per-term mechanism 2026-12-28 §5 named, on its own merits.
+motivating_observation: >
+  grep -n "mean_reward_breakdown" packages/research/loop_research/scaffold_loop.py confirms the
+  breakdown dict (added 2026-12-26) is read only within one batch (by
+  reward_feedback_flag_smallest_term, 2026-12-27) and never compared across batches -- the same
+  gap 2026-12-28 closed for the aggregate mean_reward is still open at the per-term level.
+change:
+  file: packages/research/loop_research/scaffold_loop.py
+  status: implemented 2026-12-31
+  description: >
+    New opt-in ScaffoldLoopConfig field reward_feedback_show_term_trend: bool = False, requiring
+    show_reward_feedback=True (eager validation, same fail-fast pattern as every other
+    flag-requires-its-parent check). Independent sibling of reward_feedback_flag_smallest_term and
+    reward_feedback_show_trend under the same parent; composes with either or both. When on, a
+    previous batch exists, and the current/previous mean_reward_breakdown dicts share at least one
+    key, reward_feedback_line gains a clause naming the term that moved most in the negative
+    direction and the term that moved most in the positive direction since the previous batch,
+    with signed deltas. Zero new RolloutBatch field, zero new state, zero new model call. Renders
+    nothing on the first batch, with no shared terms, or when show_reward_feedback is False. No
+    gate/tau/diff-formula/contract file touched.
+method: >
+  Matched pair of live runs on dev-a, show_reward_feedback=True on both arms (required), differing
+  only in reward_feedback_show_term_trend, same max_revisions=3/episodes_per_batch=4/
+  step_budget=60/seed=23 shape as every prior recheck in this project for comparability. For each
+  arm independently, and for each term shared between batches[i] and batches[i-1]'s breakdown
+  dicts: a term-regression event at (i, term) is breakdown[i][term] < breakdown[i-1][term],
+  computed identically and post-hoc for both arms. Eligible iff batches[i+1] exists and also
+  carries term; recovers iff breakdown[i+1][term] > breakdown[i][term]. Compares the two arms'
+  pooled (across every term) recovery rates across their own eligible events.
+confirms_if: >
+  The named (True) arm recovers its own eligible term-regression events, pooled across terms, in a
+  strictly greater fraction than the matched (False) arm recovers its own.
+refutes_if: >
+  The named arm's pooled recovery rate is no greater than the matched arm's -- showing which
+  specific term regressed produced no detectable difference.
+cost_estimate_usd: 0.0
+status: executed
+executed: 2026-12-31
+result_run: .runs/loop_research/2026-12-31T14-30-22Z_increment-2026-12-31-recheck_9acb66/run.json
+outcome: refutes_if
+outcome_note: >
+  Implemented reward_feedback_show_term_trend exactly per the change description above (5 new
+  tests, 83/83 test_loop_research_step7.py tests pass). Executed the matched-pair live recheck via
+  increment_2026_12_31_recheck.py: show_reward_feedback=True on both arms, differing only in
+  reward_feedback_show_term_trend, same shared config shape as every prior recheck. Both arms
+  completed all 3 revisions. Per-term decomposition produced far more observable events than
+  2026-12-28's aggregate check, as anticipated: named arm had 3 eligible term-regression events at
+  batch index 1 (effort__m_shoulder, smoothness__j_finger_left, stability__j_base_yaw), vs. zero
+  eligible events in either arm of 2026-12-28's own recheck. Named arm's pooled recovery rate:
+  2/3 (0.667) -- smoothness__j_finger_left and stability__j_base_yaw recovered,
+  effort__m_shoulder did not. Matched arm's pooled recovery rate: 1/1 (1.000) --
+  alignment__grip_center recovered even though that arm's model never saw which term regressed.
+  Per the pre-registered criterion, the matched arm's higher rate means outcome is refutes_if, not
+  confirms_if: showing which specific term regressed did not cause more frequent recovery than
+  ordinary revision produced anyway. Honest caveat: both arms' sample sizes are small (named N=3,
+  matched N=1); a single flipped event in the matched arm would have flipped the comparison to
+  confirms_if. Not rerun at a different seed to look for a cleaner result, per this project's own
+  anti-cheat ethic (routines/registry.md, 2026-12-25 entry). G1 on the named arm's final scaffold:
+  passed=True, score=1.0 (no regression). Full detail in the increment's own §7 (added
+  2026-12-31).
+note: >
+  Proposed and implemented same day (no unexecuted backlog item was waiting), following
+  2026-12-26 through 2026-12-28's own precedent. Build order remains 7/8 (step 8 externally
+  blocked on evals/policy_synthesis/holdout/, not read beyond a filename-only listing this firing
+  also did). No gate/tau/rubric criterion touched; structural_diff.py/tau.py/g1.py untouched. No
+  holdout-* schema content read. .runs/ history appended only. No Compose service added.

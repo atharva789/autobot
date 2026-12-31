@@ -1,0 +1,253 @@
+{
+  "run_id": "2026-12-31T14-30-22Z_increment-2026-12-31-recheck_9acb66",
+  "git_sha": "4835f59e83421ac424d84bb18d0c6960048f7ac6",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_0ae84888d81f",
+    "sc_3b6b1d425409",
+    "sc_b17a380d5708",
+    "sc_cbdcc09e0447",
+    "sc_0b087575582a",
+    "sc_155687df962c",
+    "sc_2971eec9d062",
+    "sc_e22357373b5b"
+  ],
+  "batches": [
+    "rb_a8e0e1aea69e",
+    "rb_bf29ce492986",
+    "rb_48507467b47f",
+    "rb_beaa574733b0",
+    "rb_099e35fb46d7",
+    "rb_d5e649c4395b"
+  ],
+  "gates": [
+    {
+      "gate": "G1",
+      "scaffold_id": "sc_cbdcc09e0447",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 17,
+        "total": 17,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "named_arm": {
+        "cheap": 4,
+        "frontier": 0
+      },
+      "matched_arm": {
+        "cheap": 4,
+        "frontier": 0
+      }
+    },
+    "wall_clock_s": 236.5,
+    "note": "local claude-code/haiku+sonnet substitute provider (routines/registry.md 'Local substitute mode'); this project's own cost accounting reports usd_total=0.0 for this provider."
+  },
+  "replay": {
+    "loop": "scaffold_v1",
+    "task_text": "lift the payload to shelf height",
+    "cheap_model": "claude-code/haiku",
+    "frontier_model": "claude-code/sonnet",
+    "shared_config": {
+      "max_revisions": 3,
+      "episodes_per_batch": 4,
+      "step_budget": 60,
+      "seed": 23
+    },
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b"
+  },
+  "manifest_path": null,
+  "control": {
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-12-31-reward-feedback-term-trend.md",
+    "queue_manifest": "experiments/queue/2026-12-31.yaml",
+    "named_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "status": "completed",
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 0
+      },
+      "term_regression_events": [
+        {
+          "batch_index": 1,
+          "term": "effort__m_shoulder",
+          "prev_value": -0.000472,
+          "regressed_value": -0.000479,
+          "next_value": -0.000496,
+          "eligible": true,
+          "recovered": false
+        },
+        {
+          "batch_index": 1,
+          "term": "smoothness__j_finger_left",
+          "prev_value": -0.018215,
+          "regressed_value": -0.018639,
+          "next_value": -0.01359,
+          "eligible": true,
+          "recovered": true
+        },
+        {
+          "batch_index": 1,
+          "term": "stability__j_base_yaw",
+          "prev_value": -0.033373,
+          "regressed_value": -0.059046,
+          "next_value": -0.003316,
+          "eligible": true,
+          "recovered": true
+        },
+        {
+          "batch_index": 2,
+          "term": "effort__m_shoulder",
+          "prev_value": -0.000479,
+          "regressed_value": -0.000496,
+          "next_value": null,
+          "eligible": false,
+          "recovered": false
+        }
+      ],
+      "eligible_events": [
+        {
+          "batch_index": 1,
+          "term": "effort__m_shoulder",
+          "prev_value": -0.000472,
+          "regressed_value": -0.000479,
+          "next_value": -0.000496,
+          "eligible": true,
+          "recovered": false
+        },
+        {
+          "batch_index": 1,
+          "term": "smoothness__j_finger_left",
+          "prev_value": -0.018215,
+          "regressed_value": -0.018639,
+          "next_value": -0.01359,
+          "eligible": true,
+          "recovered": true
+        },
+        {
+          "batch_index": 1,
+          "term": "stability__j_base_yaw",
+          "prev_value": -0.033373,
+          "regressed_value": -0.059046,
+          "next_value": -0.003316,
+          "eligible": true,
+          "recovered": true
+        }
+      ],
+      "recovery_rate": 0.6666666666666666
+    },
+    "matched_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "status": "completed",
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 0
+      },
+      "term_regression_events": [
+        {
+          "batch_index": 1,
+          "term": "alignment__grip_center",
+          "prev_value": -0.230135,
+          "regressed_value": -0.234179,
+          "next_value": -0.20512,
+          "eligible": true,
+          "recovered": true
+        },
+        {
+          "batch_index": 2,
+          "term": "effort__m_elbow",
+          "prev_value": -0.009485,
+          "regressed_value": -0.009801,
+          "next_value": null,
+          "eligible": false,
+          "recovered": false
+        },
+        {
+          "batch_index": 2,
+          "term": "effort__m_shoulder",
+          "prev_value": -0.009306,
+          "regressed_value": -0.009946,
+          "next_value": null,
+          "eligible": false,
+          "recovered": false
+        },
+        {
+          "batch_index": 2,
+          "term": "progress__payload_center",
+          "prev_value": 0.234136,
+          "regressed_value": 0.225447,
+          "next_value": null,
+          "eligible": false,
+          "recovered": false
+        },
+        {
+          "batch_index": 2,
+          "term": "smoothness__j_elbow",
+          "prev_value": -0.031864,
+          "regressed_value": -0.053263,
+          "next_value": null,
+          "eligible": false,
+          "recovered": false
+        }
+      ],
+      "eligible_events": [
+        {
+          "batch_index": 1,
+          "term": "alignment__grip_center",
+          "prev_value": -0.230135,
+          "regressed_value": -0.234179,
+          "next_value": -0.20512,
+          "eligible": true,
+          "recovered": true
+        }
+      ],
+      "recovery_rate": 1.0
+    },
+    "g1_on_final_named_scaffold": {
+      "gate": "G1",
+      "scaffold_id": "sc_cbdcc09e0447",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 17,
+        "total": 17,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    },
+    "confirms_if_met": false,
+    "refutes_if_met": true,
+    "outcome": "refutes_if",
+    "outcome_detail": "named arm's pooled term-level recovery rate (0.667) was not strictly greater than the matched arm's (1.000) -- showing which specific term regressed produced no detectable difference in how often that term recovers by the very next revision. named_eligible=[{'batch_index': 1, 'term': 'effort__m_shoulder', 'prev_value': -0.000472, 'regressed_value': -0.000479, 'next_value': -0.000496, 'eligible': True, 'recovered': False}, {'batch_index': 1, 'term': 'smoothness__j_finger_left', 'prev_value': -0.018215, 'regressed_value': -0.018639, 'next_value': -0.01359, 'eligible': True, 'recovered': True}, {'batch_index': 1, 'term': 'stability__j_base_yaw', 'prev_value': -0.033373, 'regressed_value': -0.059046, 'next_value': -0.003316, 'eligible': True, 'recovered': True}], matched_eligible=[{'batch_index': 1, 'term': 'alignment__grip_center', 'prev_value': -0.230135, 'regressed_value': -0.234179, 'next_value': -0.20512, 'eligible': True, 'recovered': True}]. A valid, publishable negative result -- per the increment's own \u00a75, this would mean the model does not act on an explicit per-term signal any more than it would recover that term's value anyway in the course of an ordinary revision.",
+    "note": "single-dimension recheck of ScaffoldLoopConfig.reward_feedback_show_term_trend only (show_reward_feedback=True required on both arms; every other flag at its default). No gate threshold, tau derivation, diff formula, or rubric criterion edited."
+  }
+}

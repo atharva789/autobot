@@ -1,0 +1,38 @@
+{
+  "batch_id": "rb_d5e649c4395b",
+  "scaffold_id": "sc_2971eec9d062",
+  "episodes": 4,
+  "step_budget": 60,
+  "success_rate": 0.0,
+  "termination_histogram": {
+    "failure: payload fell back to the floor": 3,
+    "failure: base yaw rotated beyond 1.5 rad, leaving the workspace": 1
+  },
+  "contact_events": {
+    "2_pad_left": 6
+  },
+  "joint_saturation": {
+    "j_base_yaw": 0.0,
+    "j_shoulder": 0.0,
+    "j_elbow": 0.0,
+    "j_wrist": 0.0,
+    "j_finger_left": 0.017339544513457556,
+    "j_finger_right": 0.021739130434782608
+  },
+  "seed": 25,
+  "wall_clock_s": 0.046559484999988854,
+  "trace_uri": null,
+  "mean_reward": -0.06550333448960635,
+  "mean_reward_breakdown": {
+    "progress__payload_center": 0.22544721428571424,
+    "alignment__grip_center": -0.20512010804148542,
+    "contact__s_touch_left": 0.0,
+    "effort__m_shoulder": -0.009946243732991323,
+    "effort__m_elbow": -0.009801169745758412,
+    "stability__j_payload_free": 0.0,
+    "smoothness__j_elbow": -0.0532633043457626,
+    "bonus__shelf_target": 0.0,
+    "safety__j_base_yaw": -0.04173624899627937,
+    "stability__payload_center": 0.02891652608695651
+  }
+}

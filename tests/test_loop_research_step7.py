@@ -2078,3 +2078,138 @@ def test_reward_feedback_show_trend_composes_independently_with_smallest_term() 
     assert "mean reward increased by 0.3000" in third_prompt
     assert "'contact__s_touch_left' contributed the least in magnitude" in third_prompt
     assert third_prompt.index("mean reward increased") < third_prompt.index("contributed the least")
+
+
+def test_reward_feedback_show_term_trend_requires_show_reward_feedback() -> None:
+    """Increment 2026-12-31: same eager-validation pattern as every other sibling flag under
+    show_reward_feedback -- must fail fast, before any model call."""
+
+    config = ScaffoldLoopConfig(
+        reward_feedback_show_term_trend=True,
+        show_reward_feedback=False,
+    )
+    with patch.object(scaffold_loop, "_invoke", side_effect=AssertionError("must not be called")):
+        with pytest.raises(ValueError, match="reward_feedback_show_term_trend"):
+            run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+
+def test_reward_feedback_show_term_trend_names_most_regressed_and_most_improved() -> None:
+    """Two shared terms across batch0/batch1: 'lift' moves -0.08 -> -0.20 (regressed by -0.12),
+    'grip' moves -0.02 -> 0.01 (improved by +0.03). The third prompt (built from batches[-2]=
+    batch0, batches[-1]=batch1) must name 'lift' as most-regressed and 'grip' as most-improved,
+    with their signed deltas."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+    breakdowns = [
+        {"lift": -0.08, "grip": -0.02},
+        {"lift": -0.20, "grip": 0.01},
+    ]
+
+    def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+        breakdown = breakdowns.pop(0)
+        return _stub_reward_batch(sum(breakdown.values()), breakdown, batch_id=batch_id)
+
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+        config = ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+            show_reward_feedback=True, reward_feedback_show_term_trend=True,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    third_prompt = captured_prompts[2]
+    assert "'lift' moved most in the negative direction (-0.1200)" in third_prompt
+    assert "'grip' moved most in the positive direction (+0.0300)" in third_prompt
+
+
+def test_reward_feedback_show_term_trend_absent_on_first_batch_and_without_flag() -> None:
+    """No previous batch exists for the second prompt (first revision) -- must not render there
+    even with the flag on. `False` (the default) must leave the prompt byte-for-byte identical."""
+
+    def run(flag: bool) -> tuple[scaffold_loop.ScaffoldLoopResult, list[str]]:
+        captured_prompts: list[str] = []
+        calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+        breakdowns = [{"lift": -0.08, "grip": -0.02}, {"lift": -0.20, "grip": 0.01}]
+
+        def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+            breakdown = breakdowns.pop(0)
+            return _stub_reward_batch(sum(breakdown.values()), breakdown, batch_id=batch_id)
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+            captured_prompts.append(prompt), json.dumps(calls.pop(0))
+        )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+            config = ScaffoldLoopConfig(
+                max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+                show_reward_feedback=True, reward_feedback_show_term_trend=flag,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config), captured_prompts
+
+    off_result, off_prompts = run(False)
+    assert off_result.status == "completed"
+    assert "moved most in the" not in off_prompts[1]
+    assert "moved most in the" not in off_prompts[2]
+
+    on_result, on_prompts = run(True)
+    assert "moved most in the" not in on_prompts[1]  # first batch: no previous batch to compare
+    assert off_prompts[2] != on_prompts[2]
+    assert off_prompts[2] == on_prompts[2].replace(
+        " Per-term change vs the previous revision's batch: 'lift' moved most in the negative "
+        "direction (-0.1200); 'grip' moved most in the positive direction (+0.0300).",
+        "",
+    )
+
+
+def test_reward_feedback_show_term_trend_adds_zero_model_calls() -> None:
+    """Mirrors every prior flag in this chain's own cost proof."""
+
+    def run(flag: bool) -> scaffold_loop.ScaffoldLoopResult:
+        calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+        breakdowns = [{"lift": -0.08, "grip": -0.02}, {"lift": -0.20, "grip": 0.01}]
+
+        def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+            breakdown = breakdowns.pop(0)
+            return _stub_reward_batch(sum(breakdown.values()), breakdown, batch_id=batch_id)
+
+        with patch.object(scaffold_loop, "_invoke", side_effect=lambda *_: json.dumps(calls.pop(0))), \
+                patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+            config = ScaffoldLoopConfig(
+                max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+                show_reward_feedback=True, reward_feedback_show_term_trend=flag,
+            )
+            return run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    shown, hidden = run(True), run(False)
+    assert shown.cost["calls_by_tier"] == hidden.cost["calls_by_tier"]
+
+
+def test_reward_feedback_show_term_trend_composes_independently_with_aggregate_trend() -> None:
+    """Both the aggregate trend_line (2026-12-28) and this term-level clause on together: both
+    must appear, in trend-then-term-trend order, neither changing the other's own proven text."""
+
+    captured_prompts: list[str] = []
+    calls = [_initial_reply_json(), _revision_reply_json(), _revision_reply_json()]
+    breakdowns = [{"lift": -0.08, "grip": -0.02}, {"lift": -0.20, "grip": 0.01}]
+
+    def fake_run_batch(candidate, model, compiled_factory, policy, *, batch_id, episodes, max_steps, seed):
+        breakdown = breakdowns.pop(0)
+        return _stub_reward_batch(sum(breakdown.values()), breakdown, batch_id=batch_id)
+
+    with patch.object(scaffold_loop, "_invoke", side_effect=lambda p, prompt: (
+        captured_prompts.append(prompt), json.dumps(calls.pop(0))
+    )[1]), patch.object(scaffold_loop, "run_batch", side_effect=fake_run_batch):
+        config = ScaffoldLoopConfig(
+            max_revisions=2, episodes_per_batch=2, step_budget=40, seed=0,
+            show_reward_feedback=True,
+            reward_feedback_show_trend=True,
+            reward_feedback_show_term_trend=True,
+        )
+        result = run_scaffold_loop(DEV_A_SCHEMA, _TASK, config=config)
+
+    assert result.status == "completed"
+    third_prompt = captured_prompts[2]
+    assert "mean reward decreased by 0.0900" in third_prompt
+    assert "'lift' moved most in the negative direction (-0.1200)" in third_prompt
+    assert third_prompt.index("mean reward decreased") < third_prompt.index("moved most in the negative")

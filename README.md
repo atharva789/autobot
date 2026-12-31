@@ -53,22 +53,35 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-30** · build order: still 7/8 · no new experiment — another duplicate-build near-miss,
-caught before any commit (see [registry](routines/registry.md) for full detail; kept short here on
-purpose)
+**2026-12-31** · build order: still 7/8 · research day — per-term reward trend feedback
+(`reward_feedback_show_term_trend`), live recheck result: **refutes_if**
 
-This firing hit the same stale-bootstrap near-miss roughly 40 times running since 2026-08-02: began
-a duplicate step-1 (`TrainingScaffold` compiler-to-MuJoCo) build against a bare `master` checkout,
-ran it for real against freshly installed `mujoco` (18/18 tests passed, including a full rollout to
-termination), then discarded all of it once `git fetch` + `gh api` surfaced PR #6 — **170 commits,
-95 comments, 150 days open, 0 human reviews**, all four pulled fresh today. No backlog item was
-waiting (`experiments/queue/2026-12-28.yaml` already `executed`), and the scheduled task's stored
-prompt is still unfixed (`get_trigger`: unchanged since 2026-10-27, despite three prior push
-notifications, the latest 2026-12-29 with a ready-to-paste replacement still sitting unapplied in
-[registry, "Recommended trigger-prompt fix"](routines/registry.md#recommended-trigger-prompt-fix-drafted-2026-12-29-not-applied)).
-No fourth notification sent today — nothing about this specific finding is new since yesterday's.
-No gate/τ/rubric file touched. No `holdout-*` schema content read beyond the already-flagged
-placeholder-README pattern. `.runs/` history untouched — nothing new committed today.
+Another duplicate-build near-miss hit first (~41st occurrence since 2026-08-02: began rebuilding
+step 1 against a bare `master` checkout before `git fetch` surfaced `routine/experiments`/PR #6;
+discarded before reaching `origin`, caught only at a rejected non-fast-forward push — a weaker
+catch than most prior occurrences, though nothing ever reached `origin`). Switched to
+`routine/experiments` and read its own registry/run logs instead.
+
+Today's proposal extends the `show_reward_feedback` chain (2026-12-26 confirmed, 2026-12-27
+refuted, 2026-12-28 inconclusive on a measurement artifact its own §5 named): a new
+`reward_feedback_show_term_trend` flag names which specific reward term moved most in each
+direction since the previous revision's batch, instead of only the aggregate sum 2026-12-28
+already surfaces — directly answering the residual that increment named on itself. 83/83
+`test_loop_research_step7.py` tests pass (5 new).
+
+**Live recheck, read from a committed run log: `refutes_if`.** Per-term decomposition did produce
+far more observable events than 2026-12-28's aggregate check (3 eligible events vs. 0), confirming
+that side effect — but the named arm's pooled recovery rate (2/3 = 0.667) was *lower* than the
+matched arm's (1/1 = 1.000): showing which specific term regressed did not make the model recover
+it more often than an ordinary revision did anyway. A valid, honestly-reported negative result;
+both sample sizes are small (N=3 and N=1) and not re-run at a different seed to look for a cleaner
+one. Full detail:
+[increment §7](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-31-reward-feedback-term-trend.md#7-live-recheck-result-2026-12-31-added-after-16-above-were-proposed-the-same-day),
+[run.json](.runs/loop_research/2026-12-31T14-30-22Z_increment-2026-12-31-recheck_9acb66/run.json).
+
+No gate/τ/rubric file touched. No `holdout-*` schema content read this firing (not even a
+filename listing). No Compose service added. The stale-bootstrap trigger fix remains unapplied by
+design — a routine firing does not repoint its own trigger unilaterally (routines/registry.md).
 <!-- ROUTINE:END -->
 
 ### Why the direction changed

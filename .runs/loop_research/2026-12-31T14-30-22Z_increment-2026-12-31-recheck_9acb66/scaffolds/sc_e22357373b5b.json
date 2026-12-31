@@ -1,0 +1,198 @@
+{
+  "scaffold_id": "sc_e22357373b5b",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload_center",
+      "weight": 1.0,
+      "expression": "clamp(site.payload_center.pos.z / site.shelf_target.pos.z, 0.0, 1.0)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Unchanged. Mean 0.2254 confirms the lift direction is rewarded; the problem is the negative survival incentive, not the direction."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 0.1,
+      "expression": "-(abs(site.grip_center.pos.x - site.payload_center.pos.x) + abs(site.grip_center.pos.y - site.payload_center.pos.y) + abs(site.grip_center.pos.z - site.payload_center.pos.z))",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Weight reduced from 0.3 to 0.1. Its mean of -0.2051 is the largest negative term and is paid every step because grip_center never reaches the payload. At 0.3 it makes the per-step total negative, so early termination pays. At 0.1 it remains a grasp-pulling shaping signal. Watch contact events to confirm the weaker pull does not stop grasp contact."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.2,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Expression and weight unchanged. The earlier zero-contact claim is stale: the rollouts recorded 6 2_pad_left contacts, yet this term's mean is 0.0, so contacts are brief and the sensor signal is sparse. The right finger is unobserved, so this stays the only tactile grasp signal."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.02,
+      "expression": "-abs(actuator.m_shoulder.ctrl)",
+      "symbols": [
+        "actuator.m_shoulder.ctrl"
+      ],
+      "rationale": "Unchanged. Mean -0.0099 is small and the shoulder carries the gravity load during the lift."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": 0.02,
+      "expression": "-abs(actuator.m_elbow.ctrl)",
+      "symbols": [
+        "actuator.m_elbow.ctrl"
+      ],
+      "rationale": "Unchanged. Mean -0.0098 is small and the elbow is the second lift actuator."
+    },
+    {
+      "name": "stability__j_payload_free",
+      "weight": 0.05,
+      "expression": "-abs(joint.j_payload_free.qvel)",
+      "symbols": [
+        "joint.j_payload_free.qvel"
+      ],
+      "rationale": "Unchanged. The mean is 0.0 in the rollouts, so there is no evidence to change it."
+    },
+    {
+      "name": "smoothness__j_elbow",
+      "weight": 0.001,
+      "expression": "-abs(joint.j_elbow.qvel)",
+      "symbols": [
+        "joint.j_elbow.qvel"
+      ],
+      "rationale": "Weight reduced from 0.002 to 0.001. Its mean of -0.0533 is still the second-largest negative term, so elbow velocity penalties still push the per-step total below zero. It stays on to discourage jerky lifts."
+    },
+    {
+      "name": "bonus__shelf_target",
+      "weight": 1.0,
+      "expression": "clamp(0.1 - abs(site.shelf_target.pos.z - site.payload_center.pos.z), 0.0, 0.1)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Unchanged. The mean is still 0.0 after widening to 0.1 m, so the band is not the bottleneck. A progress mean of 0.23 suggests the payload is far below the shelf. Revisit after the payload climbs."
+    },
+    {
+      "name": "safety__j_base_yaw",
+      "weight": 0.1,
+      "expression": "-abs(joint.j_base_yaw.qpos)",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "rationale": "Unchanged. Mean -0.0417 is small, and one of four episodes ended on the 1.5 rad yaw limit. The yaw limit termination still enforces the workspace, so this weight is not raised from four episodes."
+    },
+    {
+      "name": "stability__payload_center",
+      "weight": 2.0,
+      "expression": "clamp(site.payload_center.pos.z - 0.05, 0.0, 0.1)",
+      "symbols": [
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Weight raised from 1.0 to 2.0. Its mean of 0.0289 is too small to offset the negative terms, and episodes still end by floor drop or yaw exit. Doubling it, together with the alignment and smoothness cuts, is intended to make the expected per-step total positive so staying alive is rewarded. The next rollout must confirm the total turns positive."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "abs(site.shelf_target.pos.z - site.payload_center.pos.z) < 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "success: payload_center within 0.03 m of shelf_target height"
+    },
+    {
+      "name": "dropped_payload_center",
+      "predicate": "site.payload_center.pos.z < 0.05",
+      "symbols": [
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "failure: payload fell back to the floor"
+    },
+    {
+      "name": "yaw_limit_j_base_yaw",
+      "predicate": "abs(joint.j_base_yaw.qpos) > 1.5",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "cause_label": "failure: base yaw rotated beyond 1.5 rad, leaving the workspace"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.15
+      ],
+      "advance_when": "success rate >= 0.8 over 200 consecutive episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.5
+      ],
+      "advance_when": "success rate >= 0.8 over 200 consecutive episodes with payload_mass sampled from the full range"
+    },
+    {
+      "stage": 2,
+      "parameter": "shelf_target_height_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "advance_when": "success rate >= 0.9 over 500 consecutive episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.5
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_target_height_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "grip_friction",
+      "range": [
+        0.5,
+        1.2
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_2971eec9d062",
+  "motivating_batch_id": "rb_d5e649c4395b"
+}

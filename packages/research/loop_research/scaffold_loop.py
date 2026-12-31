@@ -375,7 +375,24 @@ class ScaffoldLoopConfig:
     requires no new state or model call. Renders nothing on the first batch (no previous batch
     exists) or when `show_reward_feedback` is `False`. `False` (the default) leaves
     `_REVISION_PROMPT`'s formatted text byte-for-byte identical to every existing call site; adds
-    zero model calls either way (same C6 pattern as every flag above)."""
+    zero model calls either way (same C6 pattern as every flag above).
+
+    `reward_feedback_show_term_trend` is new (increment 2026-12-31): a further independent sibling
+    under the same `show_reward_feedback` parent, alongside `reward_feedback_flag_smallest_term`
+    and `reward_feedback_show_trend` -- composes with either or both in any combination, and reads
+    none of their state. 2026-12-28's own increment (§5) named this exact gap on itself before any
+    result was in: `reward_feedback_show_trend` compares `mean_reward` -- a sum across every term
+    -- so a "recovery" there says nothing about whether the specific term that regressed is the
+    one that improved, only that the total did. This flag answers that at the term level instead
+    of the aggregate: when `len(batches) >= 2` and both `batch.mean_reward_breakdown` and
+    `batches[-2].mean_reward_breakdown` are non-empty, it compares them key-by-key over their
+    shared terms and names which term moved the most in each direction since the previous
+    revision's batch -- `batches[-2]` and both breakdown dicts are already bound and read nowhere
+    else in this flag's own clause; zero new `RolloutBatch` field, zero new state, zero new model
+    call. Renders nothing when there are no terms shared between the two breakdowns to compare, or
+    when `show_reward_feedback` is `False`. `False` (the default) leaves `_REVISION_PROMPT`'s formatted
+    text byte-for-byte identical to every existing call site; adds zero model calls either way
+    (same C6 pattern as every flag above)."""
 
     max_revisions: int = 8
     episodes_per_batch: int = 64
@@ -397,6 +414,7 @@ class ScaffoldLoopConfig:
     show_reward_feedback: bool = False
     reward_feedback_flag_smallest_term: bool = False
     reward_feedback_show_trend: bool = False
+    reward_feedback_show_term_trend: bool = False
 
 
 @dataclass(frozen=True)
@@ -800,6 +818,14 @@ def run_scaffold_loop(
             "the nonsensical combination rather than letting it render as a silent no-op."
         )
 
+    if config.reward_feedback_show_term_trend and not config.show_reward_feedback:
+        raise ValueError(
+            "reward_feedback_show_term_trend=True has nothing to attach to when "
+            "show_reward_feedback is False (increment 2026-12-31): it extends the parent flag's "
+            "own reward_feedback_line rather than acting as an independent mechanism. Failing "
+            "fast on the nonsensical combination rather than letting it render as a silent no-op."
+        )
+
     schema_path = Path(schema_path)
     schema_digest = "sha256:" + hashlib.sha256(schema_path.read_bytes()).hexdigest()
     model, entities = load_model_and_entities(schema_path)
@@ -889,12 +915,31 @@ def run_scaffold_loop(
                     f" Relative to the previous revision's batch (mean_total={prev_mean:.4f}), "
                     f"this batch's mean reward {direction} by {abs(delta):.4f}."
                 )
+            # Increment 2026-12-31: a further independent sibling under the same parent flag --
+            # 2026-12-28's own aggregate trend_line compares mean_reward, a sum across every term;
+            # this compares the breakdown dicts key-by-key over their shared terms and names which
+            # specific term moved the most in each direction. Zero new state, zero new model call:
+            # batches[-2] and both breakdown dicts are already bound whenever the parent flag is on.
+            term_trend_line = ""
+            if config.show_reward_feedback and config.reward_feedback_show_term_trend and len(batches) >= 2:
+                prev_breakdown = batches[-2].mean_reward_breakdown
+                shared = sorted(set(batch.mean_reward_breakdown) & set(prev_breakdown))
+                term_deltas = {k: batch.mean_reward_breakdown[k] - prev_breakdown[k] for k in shared}
+                if term_deltas:
+                    most_regressed = min(term_deltas.items(), key=lambda kv: (kv[1], kv[0]))
+                    most_improved = max(term_deltas.items(), key=lambda kv: (kv[1], kv[0]))
+                    term_trend_line = (
+                        " Per-term change vs the previous revision's batch: "
+                        f"'{most_regressed[0]}' moved most in the negative direction "
+                        f"({most_regressed[1]:+.4f}); '{most_improved[0]}' moved most in the "
+                        f"positive direction ({most_improved[1]:+.4f})."
+                    )
             reward_feedback_line = (
                 "\n- reward_feedback (mean per-step value of this scaffold's own reward terms "
                 "over the batch, never used to choose actions -- diagnostic only, not a training "
                 f"signal): mean_total={batch.mean_reward:.4f}, by_term="
                 f"{json.dumps({k: round(v, 4) for k, v in batch.mean_reward_breakdown.items()})}"
-                f"{trend_line}{smallest_term_line}"
+                f"{trend_line}{smallest_term_line}{term_trend_line}"
                 if config.show_reward_feedback
                 else ""
             )
