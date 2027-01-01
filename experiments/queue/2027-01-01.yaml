@@ -1,0 +1,45 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2027-01-01-confirmed-feedback-interaction-check.md.
+purpose: research-proposal
+created: 2027-01-01
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2027-01-01-confirmed-feedback-interaction-check.md
+targets_gate: >
+  none directly -- combines three already-shipped mechanisms (show_uncovered_entities,
+  stagnation_feedback, show_reward_feedback), each one level below G2/G3 (loop-contract.md C3).
+  No new gate, no new ScaffoldLoopConfig flag.
+tau_source: .runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json (tau=0.0278), same
+  citation every increment since 2026-12-14 has used. Not re-derived here.
+motivating_run: nine increments, 2026-12-16 through 2026-12-31 (see the increment's §1 table):
+  three base mechanisms confirmed individually (2026-12-16, 2026-12-18, 2026-12-26), every nudge
+  stacked on top of one since has refuted or been inconclusive. Grep-verified
+  (grep -n "_SHARED_CONFIG_KWARGS\|ScaffoldLoopConfig(" packages/research/loop_research/increment_2026_12_*_recheck.py)
+  that no prior recheck has ever set more than one of the three confirmed flags True at once.
+motivating_observation: >
+  Three independently-confirmed mechanisms could compound, cancel out, or do neither when active
+  together in the same revision prompt -- nobody has looked. This manifest looks, re-applying each
+  mechanism's own already-pre-registered criterion rather than inventing a new one.
+change:
+  file: packages/research/loop_research/increment_2027_01_01_recheck.py
+  status: implemented 2027-01-01
+  description: >
+    New recheck script only -- zero lines changed in scaffold_loop.py, structural_diff.py, tau.py,
+    or any gate/contract file. Runs two arms (combined: show_uncovered_entities=True,
+    stagnation_feedback=True, stagnation_tau=0.0278, show_reward_feedback=True; baseline: all four
+    False/None), same max_revisions=3/episodes_per_batch=4/step_budget=60/seed=23 shape as every
+    prior recheck, and evaluates three sub-checks against the combined arm using each mechanism's
+    own original criterion (2026-12-16's uncovered-count delta, 2026-12-18's post-stagnation
+    structural-diff-with-component-breakdown, 2026-12-26's diagnosis-numeral match).
+method: >
+  See the increment's §4 for the full pre-registered definition of all three sub-checks and the
+  overall confirms_if/refutes_if/inconclusive rollup.
+confirms_if: >
+  Every sub-check whose precondition is met in this run reaches its own original confirms_if
+  shape with the other two mechanisms simultaneously active.
+refutes_if: >
+  At least one sub-check whose precondition is met reaches refutes_if -- evidence the other
+  mechanisms interfere with a signal confirmed to help alone.
+cost_estimate_usd: 0.0
+status: pending_execution
