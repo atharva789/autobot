@@ -1,0 +1,196 @@
+{
+  "run_id": "2026-12-07T14-28-58Z_increment-2026-12-06-recheck_8ef9db",
+  "git_sha": "60d2499cb46c0b759ed01899f233379ae737efd8",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_40268ef009ff",
+    "sc_95777effca0b",
+    "sc_adcc39929676",
+    "sc_d06aec328b32",
+    "sc_9bceccc60fba"
+  ],
+  "batches": [],
+  "gates": [
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_95777effca0b",
+      "passed": true,
+      "score": 0.4788,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "link_scaled",
+        "structural_diff": 0.4788,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_40268ef009ff",
+        "mutant_scaffold_id": "sc_95777effca0b"
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_adcc39929676",
+      "passed": true,
+      "score": 0.7069,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "limits_altered",
+        "structural_diff": 0.7069,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_40268ef009ff",
+        "mutant_scaffold_id": "sc_adcc39929676"
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_d06aec328b32",
+      "passed": true,
+      "score": 0.6317,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "dof_removed",
+        "structural_diff": 0.6317,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_40268ef009ff",
+        "mutant_scaffold_id": "sc_d06aec328b32",
+        "dof_removed_hard_check": {
+          "deleted_joint": "j_shoulder",
+          "offending_symbols": [],
+          "passed": true
+        }
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_9bceccc60fba",
+      "passed": true,
+      "score": 0.3945,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "topology_swapped",
+        "structural_diff": 0.3945,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_40268ef009ff",
+        "mutant_scaffold_id": "sc_9bceccc60fba"
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "cheap": 5,
+      "frontier": 0
+    },
+    "wall_clock_s": 179.58,
+    "note": "local claude-code/haiku substitute provider. 2026-12-05's run flagged that direct CLI probing showed nonzero total_cost_usd per call (subscription billing), contradicting this field's longstanding \"no API spend\" note elsewhere in this repo's run logs; not re-measured or corrected here either -- still a human/future-firing follow-up, carried forward rather than re-litigated."
+  },
+  "replay": {
+    "loop": "scaffold_v1",
+    "task_text": "lift the payload to shelf height",
+    "cheap_model": "claude-code/haiku",
+    "frontier_model": "claude-code/sonnet",
+    "g2_config": {
+      "seed": 11,
+      "max_revisions": 0,
+      "episodes_per_batch": 4,
+      "step_budget": 60
+    },
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b"
+  },
+  "manifest_path": null,
+  "control": {
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-12-06-closed-vocabulary-reward-term-naming.md",
+    "queue_manifest": "experiments/queue/2026-12-06.yaml",
+    "baseline_recheck": ".runs/loop_research/2026-12-05T14-31-07Z_increment-2026-12-04-recheck_e3956a/run.json",
+    "tau": 0.0278,
+    "tau_source": ".runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json",
+    "aborted_arms": [],
+    "repair_rounds_total": 0,
+    "max_compile_retries": 1,
+    "g2_by_class": {
+      "link_scaled": {
+        "passed": true,
+        "structural_diff": 0.4788
+      },
+      "limits_altered": {
+        "passed": true,
+        "structural_diff": 0.7069
+      },
+      "dof_removed": {
+        "passed": true,
+        "structural_diff": 0.6317
+      },
+      "topology_swapped": {
+        "passed": true,
+        "structural_diff": 0.3945
+      }
+    },
+    "component_decomposition": {
+      "link_scaled": {
+        "term_names": 0.5833,
+        "symbol_set": 0.4167,
+        "termination_causes": 0.5,
+        "weight_distance": 0.2754,
+        "D": 0.4788
+      },
+      "limits_altered": {
+        "term_names": 0.5455,
+        "symbol_set": 0.6429,
+        "termination_causes": 1.0,
+        "weight_distance": 0.8534,
+        "D": 0.7069
+      },
+      "dof_removed": {
+        "term_names": 0.75,
+        "symbol_set": 0.6667,
+        "termination_causes": 0.5,
+        "weight_distance": 0.4333,
+        "D": 0.6317
+      },
+      "topology_swapped": {
+        "term_names": 0.5833,
+        "symbol_set": 0.2174,
+        "termination_causes": 0.3333,
+        "weight_distance": 0.2674,
+        "D": 0.3945
+      }
+    },
+    "gap_comparison": {
+      "link_scaled": {
+        "gap_2026_12_05": 0.3163,
+        "gap_today": 0.1666,
+        "improvement": 0.1497,
+        "materially_narrower": true
+      },
+      "limits_altered": {
+        "gap_2026_12_05": 0.27780000000000005,
+        "gap_today": 0.0974,
+        "improvement": 0.1804,
+        "materially_narrower": true
+      },
+      "dof_removed": {
+        "gap_2026_12_05": 0.49450000000000005,
+        "gap_today": 0.0833,
+        "improvement": 0.4112,
+        "materially_narrower": true
+      },
+      "topology_swapped": {
+        "gap_2026_12_05": 0.22730000000000006,
+        "gap_today": 0.3659,
+        "improvement": -0.1386,
+        "materially_narrower": false
+      }
+    },
+    "material_improvement_threshold": 0.05,
+    "confirms_if_met": true,
+    "refutes_if_met": false,
+    "outcome": "confirms_if",
+    "outcome_detail": "The gap narrowed by >= 0.05 on 3/4 classes versus 2026-12-05's baseline, and D still clears tau by >= 3x on every class (min 14.19x). Matches this increment's \u00a74 confirmation condition.",
+    "note": "single-dimension recheck of the closed-vocabulary reward-term naming constraint only; dev-b and the G3 cross-body arm are unaffected by this change's test and are not re-run here (same scope as increment_2026_12_04_recheck.py)."
+  }
+}

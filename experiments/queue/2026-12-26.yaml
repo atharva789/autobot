@@ -1,0 +1,89 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2026-12-26-reward-feedback-surfaced.md.
+# Implemented and executed the same day this manifest was written (not left for a future firing),
+# since there was no unexecuted backlog item today and the mechanism is small and self-contained.
+purpose: research-proposal
+created: 2026-12-26
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-26-reward-feedback-surfaced.md
+targets_gate: >
+  none directly -- a different thread from the 2026-12-14..2026-12-24 stagnation/uncovered-entity
+  chain, not a sixth mechanism stacked on it. Targets loop-contract.md C3 ("structured feedback
+  only"): the model has never seen whether its own emitted reward terms produce sane magnitudes,
+  because mujoco_compiler.py's StepOutcome.reward/.reward_breakdown were computed every step and
+  discarded before reaching RolloutBatch or any prompt.
+tau_source: not applicable -- this mechanism does not touch structural_diff/tau.
+motivating_run: not a single run; grep across every committed .runs/loop_research/*/batches/*.json
+  (7 directories, 2026-08-09 through 2026-12-25) confirms success_rate=0.0 in every batch this
+  project has ever recorded, and grep across packages/ + tests/ confirms StepOutcome.reward/
+  .reward_breakdown were read nowhere downstream of mujoco_compiler.py before this increment.
+motivating_observation: >
+  mujoco_compiler.py's CompiledScaffold.step (lines 176-197) has always computed reward and
+  reward_breakdown from the scaffold's own compiled terms every step. rollout.py's run_episode
+  destructured only .contacts/.done/.cause from each StepOutcome -- never .reward or
+  .reward_breakdown. The revision loop's prompt (_REVISION_PROMPT) accordingly never had any
+  visibility into whether its own weights/expressions produce sane, non-degenerate magnitudes.
+change:
+  file: packages/research/loop_research/scaffold.py, rollout.py, scaffold_loop.py
+  status: implemented 2026-12-26
+  description: >
+    RolloutBatch gains two defaulted fields, mean_reward: float = 0.0 and
+    mean_reward_breakdown: Mapping[str, float] = {} (both backward compatible with every existing
+    construction site). rollout.py's run_episode now also accumulates outcome.reward/
+    .reward_breakdown over the episode (same loop, no new stepping) and returns the per-step mean
+    over the episode's actual length; run_batch averages those means across the batch into the two
+    new RolloutBatch fields. scaffold_loop.py gains one new, independent
+    ScaffoldLoopConfig.show_reward_feedback: bool = False (not nested under any stagnation_* flag);
+    when True, _REVISION_PROMPT gains one bullet reporting mean_total and by_term, formatted the
+    same way termination_histogram/contact_events/joint_saturation already are. False (the
+    default) leaves the prompt byte-for-byte identical to every existing call site. Zero new model
+    calls either way. No gate/tau/rubric/diff-formula file touched.
+method: >
+  Matched pair of live runs on dev-a, every flag at its default except show_reward_feedback (True
+  vs False), max_revisions=3, episodes_per_batch=4, step_budget=60, seed=23 -- the same shape every
+  prior recheck in this project has used, for comparability, though this mechanism is tested alone
+  rather than stacked on the stagnation chain (it is orthogonal to it). Compares each arm's own
+  revision-1+ "diagnosis" text and the resulting reward_terms edit for evidence the True arm used
+  the new numbers (named a specific term's contribution or magnitude) that the False arm's
+  corresponding revision could not have (it never saw them).
+confirms_if: >
+  The show_reward_feedback=True arm's diagnosis or resulting reward_terms edit at some revision
+  names or acts on the magnitude/imbalance of mean_reward/mean_reward_breakdown in a way the False
+  arm's corresponding revision does not and structurally could not.
+refutes_if: >
+  The True arm's diagnoses/edits show no detectable use of the reward numbers across all
+  revisions -- same shape of revision as the False arm, modulo a longer prompt.
+cost_estimate_usd: 0.0
+status: executed
+executed: 2026-12-26
+result_run: .runs/loop_research/2026-12-26T14-36-27Z_increment-2026-12-26-recheck_6ef358/run.json
+outcome: confirms_if
+outcome_note: >
+  Implemented show_reward_feedback exactly per the change description above (4 new tests, 162/162
+  loop_research tests pass). First live recheck
+  (.runs/loop_research/2026-12-26T14-29-38Z_increment-2026-12-26-recheck_a2fb06/run.json) reported
+  refutes_if, but its numeral check compared against 2-decimal-rounded strings while the prompt
+  actually renders 4-decimal precision -- a real bug, caught by reading the captured diagnosis
+  text directly (it quoted "-0.8165 per step" verbatim, which the 2-decimal check could never
+  match). Fixed _reward_numerals/_hits in increment_2026_12_26_recheck.py to match the prompt's
+  actual rendered precision and exclude the trivial "0.0" value, then reran live
+  (.runs/loop_research/2026-12-26T14-36-27Z_increment-2026-12-26-recheck_6ef358/run.json, the
+  result this entry rests on). Both arms completed all 3 revisions. At revision 1, the
+  show_reward_feedback=True arm's diagnosis names "smoothness__j_elbow (mean -1.72)" and
+  "progress__payload_center (+0.09)" by exact term name and exact rendered value; at revision 2 it
+  names "contact__grip_center averages -0.395" and "smoothness__j_elbow velocity penalty
+  (-0.129)" -- matching that revision's own mean_reward_breakdown to the rendered precision. The
+  matched (False) arm's corresponding diagnoses, which never saw these numbers, contain neither.
+  Revision 3 showed no such citation in either arm. outcome: confirms_if (the pre-registered
+  criterion only required some revision to show this, and two independently did). G1 on the True
+  arm's final scaffold: passed=True, score=1.0 (no regression). Full detail, including the bug and
+  fix, in the increment's own §7 (added 2026-12-26).
+note: >
+  Proposed and implemented same day (no unexecuted backlog item was waiting; the propose/execute
+  split used 2026-11-09 through 2026-12-24 is a pacing convention, not a rule the prompt itself
+  states). Build order remains 7/8 (step 8 externally blocked on evals/policy_synthesis/holdout/,
+  not read beyond the pre-existing filename listing other firings already flagged). No gate/tau/
+  rubric criterion touched; structural_diff.py/tau.py/g1.py untouched. No holdout-* schema content
+  read. .runs/ history appended only. No Compose service added.

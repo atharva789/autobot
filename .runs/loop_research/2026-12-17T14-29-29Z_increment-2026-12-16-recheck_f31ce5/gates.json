@@ -1,0 +1,23 @@
+[
+  {
+    "gate": "G1",
+    "scaffold_id": "sc_bdeed6995729",
+    "passed": true,
+    "score": 1.0,
+    "threshold": 0.8,
+    "detail": {
+      "resolved": 26,
+      "total": 26,
+      "unresolved": [],
+      "termination_unresolved": [],
+      "entity_counts": {
+        "joint": 7,
+        "body": 8,
+        "site": 3,
+        "actuator": 6,
+        "sensor": 3
+      }
+    },
+    "rubric_version": "v1"
+  }
+]

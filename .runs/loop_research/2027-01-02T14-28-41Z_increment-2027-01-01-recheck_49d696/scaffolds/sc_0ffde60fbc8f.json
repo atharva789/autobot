@@ -1,0 +1,176 @@
+{
+  "scaffold_id": "sc_0ffde60fbc8f",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__shelf_target",
+      "weight": 1.0,
+      "expression": "clamp(body.payload.pos.z / site.shelf_target.pos.z, 0.0, 1.0)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "rationale": "Unchanged. Mean 0.218 shows the dense height signal is active and is the only positive driver of lifting."
+    },
+    {
+      "name": "alignment__payload_center",
+      "weight": 0.2,
+      "expression": "-abs(site.payload_center.pos.x - site.shelf_target.pos.x) - abs(site.payload_center.pos.y - site.shelf_target.pos.y)",
+      "symbols": [
+        "site.payload_center.pos.x",
+        "site.shelf_target.pos.x",
+        "site.payload_center.pos.y",
+        "site.shelf_target.pos.y"
+      ],
+      "rationale": "Unchanged. Mean -0.03 is small and keeps the payload over the shelf target during the lift."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.5,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Unchanged. It never fires in this batch, but it is the only left-side touch channel in the schema, so it is retained as an explicit grasp signal."
+    },
+    {
+      "name": "contact__grip_center",
+      "weight": 0.1,
+      "expression": "-clamp(abs(site.grip_center.pos.x - site.payload_center.pos.x) + abs(site.grip_center.pos.y - site.payload_center.pos.y) + abs(site.grip_center.pos.z - site.payload_center.pos.z), 0.0, 0.3)",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Weight reduced from 0.3 to 0.1 and the L1 distance capped at 0.3. The evidence shows this term (-0.234) was the largest negative contributor, and the cap bounds its penalty when the grip site is far from the payload so it no longer swamps the lift progress signal. It still gives a grasp gradient within 0.3 m."
+    },
+    {
+      "name": "bonus__payload",
+      "weight": 5.0,
+      "expression": "clamp((body.payload.pos.z - site.shelf_target.pos.z + 0.03) / 0.03, 0.0, 1.0)",
+      "symbols": [
+        "body.payload.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Unchanged. The zero mean is a consequence of the payload never reaching the shelf, not a defect in the term."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.001,
+      "expression": "-abs(actuator.m_shoulder.force) - abs(actuator.m_elbow.force)",
+      "symbols": [
+        "actuator.m_shoulder.force",
+        "actuator.m_elbow.force"
+      ],
+      "rationale": "Unchanged. Its contribution (mean -0.001) is negligible, so the evidence does not justify changing it."
+    },
+    {
+      "name": "smoothness__j_wrist",
+      "weight": 0.002,
+      "expression": "-clamp(abs(joint.j_wrist.qvel), 0.0, 10.0)",
+      "symbols": [
+        "joint.j_wrist.qvel"
+      ],
+      "rationale": "Weight kept at 0.002 but the wrist velocity penalty is now capped at 10.0. The term was still the dominant negative (mean -0.122) and penalized fast motion regardless of whether it lifts the payload; the cap bounds that penalty without removing the jerk discouragement."
+    },
+    {
+      "name": "stability__j_base_yaw",
+      "weight": 0.05,
+      "expression": "-abs(joint.j_base_yaw.qpos)",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "rationale": "Unchanged. Mean -0.012 is modest, and the excess_yaw_j_base_yaw termination already catches large yaw excursions."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "body.payload.pos.z >= site.shelf_target.pos.z",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "drop_payload",
+      "predicate": "body.payload.pos.z < 0.02",
+      "symbols": [
+        "body.payload.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    },
+    {
+      "name": "excess_yaw_j_base_yaw",
+      "predicate": "abs(joint.j_base_yaw.qpos) > 0.785",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "cause_label": "base_yaw_excursion"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.0
+      ],
+      "advance_when": "Success rate >= 0.8 over 200 consecutive episodes at this stage"
+    },
+    {
+      "stage": 1,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.05
+      ],
+      "advance_when": "Success rate >= 0.8 over 200 consecutive episodes at this stage"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.3
+      ],
+      "advance_when": "Success rate >= 0.8 over 200 consecutive episodes at this stage"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.5
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.02,
+        0.05
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_18681bcf4dcc",
+  "motivating_batch_id": "rb_ce1872639170"
+}

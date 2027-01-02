@@ -1,0 +1,69 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2026-12-14-stagnation-triggered-tier-escalation.md
+# for whichever runner picks this up first: the compute plane (once OPENAI_API_KEY exists,
+# routines/budget-log.md) or a future local-substitute firing (routines/registry.md "Local
+# substitute mode"). Nothing in this repo currently auto-executes a queued manifest's described
+# change — this is a recorded intent for a human or a future firing to act on, not a self-running
+# job today.
+purpose: research-proposal
+created: 2026-12-14
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-14-stagnation-triggered-tier-escalation.md
+targets_gate: none directly — targets the loop's escalation mechanism (plan.md §5, "Tier
+  escalation is a decision the loop makes and logs, not a fixed policy"), one level below G2/G3
+tau_source: .runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json
+tau: 0.0278
+motivating_run: .runs/loop_research/2026-08-11T13-56-25Z_step7_9fc352/run.json
+motivating_observation: >
+  Frontier-tier escalation (self-report only, scaffold_loop.py:389-393) has fired in exactly 2 of
+  every logged revision across the whole .runs/loop_research/ history
+  (2026-08-11T13-56-25Z_step7_9fc352 and 2026-12-11T14-33-18Z_increment-2026-12-10-recheck_747085's
+  control.matched_arm). Computing structural_diff.py's own structural_diff() today against the
+  one run with a real parent->child revision pair on record shows BOTH the self-report-escalated
+  revision (D=0.0225) and the cheap-only revision (D=0.0) produced a child scaffold diffing from
+  its parent by less than tau=0.0278 -- i.e. the only historical instance of self-report
+  escalation did not produce a structurally real change by the gates' own yardstick. The
+  self-report signal has never been checked against an actual structural outcome before.
+change:
+  file: packages/research/loop_research/scaffold_loop.py
+  status: implemented 2026-12-15
+  description: >
+    New opt-in ScaffoldLoopConfig field `stagnation_escalation: bool = False`. When True and a
+    cheap-tier revision's candidate differs from its parent by less than tau (structural_diff.py,
+    same function/constant G2/G3 use), force one frontier-tier regeneration for that revision,
+    logged in a new calls_by_tier["frontier_stagnation"] bucket distinct from the existing
+    self-report "frontier" bucket. False (default) is byte-for-byte identical to current
+    behavior; no gate/tau/diff-formula/contract file touched.
+method: >
+  Run with max_revisions>1 (first time this flag is exercised, mirroring 2026-12-10's own
+  max_revisions-raise requirement) on dev-a, stagnation_escalation=True vs. a matched run at
+  False. Compare D(parent, child) for the replaced vs. original candidate, and whether
+  frontier_stagnation fires at all.
+confirms_if: >
+  The check fires (frontier_stagnation > 0) and the frontier-regenerated candidate's
+  D(parent, child) exceeds tau more often than the cheap-only candidate it replaced.
+refutes_if: >
+  The check fires but the frontier-produced replacement is also below tau (same outcome as the
+  one historical self-report case), meaning tier alone does not fix revision stagnation and the
+  bottleneck is the revision prompt/constraint shape instead.
+cost_estimate_usd: 0.0
+status: executed
+executed: 2026-12-15
+result_run: .runs/loop_research/2026-12-15T14-37-37Z_increment-2026-12-14-recheck_ee66d1/run.json
+outcome: refutes_if
+outcome_note: >
+  frontier_stagnation fired at every revision offered the chance (stagnation_fired_at_revisions=
+  [1, 2, 3] of 3), but the frontier-forced replacement's own D(parent, child) stayed below
+  tau=0.0278 at all three (0.0133, 0.0, 0.0) -- while a matched run with the flag off produced
+  larger diffs at the same three revision indices without forcing anything (0.035, 0.0821,
+  0.0429), all three above tau. G1 on the escalation arm's final scaffold still passed
+  (score=1.0). Per the pre-registered refutes_if criterion: escalating tier alone did not produce
+  a structurally larger revision here, and in this run the non-escalating arm did measurably
+  better on the exact metric the mechanism targets. One seed, one schema, three revisions -- see
+  the increment's new section 4a for full detail and the honest-caveat reading.
+note: >
+  Proposed 2026-12-14, executed 2026-12-15, same propose/execute split every prior increment in
+  this chain has used (2026-11-09, 2026-12-02, 2026-12-04, 2026-12-06, 2026-12-08, 2026-12-10,
+  2026-12-12).

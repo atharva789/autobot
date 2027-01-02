@@ -1,0 +1,243 @@
+{
+  "scaffold_id": "sc_dede10d20f77",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload_center",
+      "weight": 1.0,
+      "expression": "min(site.payload_center.pos.z, site.shelf_target.pos.z)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Unchanged. Rewards payload_center height up to shelf_target height and saturates there; evidence shows a small positive mean (+0.09)."
+    },
+    {
+      "name": "alignment__payload_center",
+      "weight": 0.5,
+      "expression": "-abs(site.payload_center.pos.x - site.shelf_target.pos.x) - abs(site.payload_center.pos.y - site.shelf_target.pos.y)",
+      "symbols": [
+        "site.payload_center.pos.x",
+        "site.shelf_target.pos.x",
+        "site.payload_center.pos.y",
+        "site.shelf_target.pos.y"
+      ],
+      "rationale": "Unchanged. Horizontal offset penalty to the shelf_target site; evidence (-0.075) does not call for a change."
+    },
+    {
+      "name": "contact__grip_center",
+      "weight": 0.5,
+      "expression": "-clamp(abs(site.grip_center.pos.x - site.payload_center.pos.x) + abs(site.grip_center.pos.y - site.payload_center.pos.y) + abs(site.grip_center.pos.z - site.payload_center.pos.z), 0.0, 1.0)",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Unchanged. L1 grip-to-payload penalty is the only reach gradient toward the payload; the mean of -0.395 (about 0.79 m L1) shows the gripper is still far away, so the weight is kept while the drop-exit incentive is addressed by safety__grip_center."
+    },
+    {
+      "name": "safety__grip_center",
+      "weight": 0.5,
+      "expression": "-clamp((site.grip_center.pos.z - site.payload_center.pos.z - 0.15) / 0.1, 0.0, 1.0)",
+      "symbols": [
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "New. Ramps a penalty as payload_center falls more than 0.15 m below grip_center, the same margin as the drop_payload_center predicate, so the penalty grows before the drop termination fires and removes the free exit from negative per-step reward seen in 4/4 episodes. Risk: it may also penalize a gripper hovering well above the payload during approach; the weight is kept at 0.5 to limit that."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.3,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Unchanged. The left touch sensor read 0 in every step of the batch, so this term is inactive; it is kept so contact is rewarded once the sensor fires."
+    },
+    {
+      "name": "contact__j_finger_left",
+      "weight": 0.2,
+      "expression": "clamp(joint.j_finger_left.qpos, 0.0, 1.0) * clamp(1.0 - (abs(site.grip_center.pos.x - site.payload_center.pos.x) + abs(site.grip_center.pos.y - site.payload_center.pos.y) + abs(site.grip_center.pos.z - site.payload_center.pos.z)) / 0.25, 0.0, 1.0)",
+      "symbols": [
+        "joint.j_finger_left.qpos",
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Unchanged. The 0.25 m L1 gate stayed closed (term mean 0.0) because the mean L1 distance is about 0.79 m; the gate is left as is until reach improves. The assumption that positive j_finger_left.qpos means closed still needs checking against URDF limits, since j_finger_left sits at its limit on 25% of steps."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.01,
+      "expression": "-abs(actuator.m_shoulder.ctrl) - abs(actuator.m_elbow.ctrl) - abs(actuator.m_wrist.ctrl) - abs(actuator.m_base_yaw.ctrl) - abs(actuator.m_finger_left.ctrl) - abs(actuator.m_finger_right.ctrl)",
+      "symbols": [
+        "actuator.m_shoulder.ctrl",
+        "actuator.m_elbow.ctrl",
+        "actuator.m_wrist.ctrl",
+        "actuator.m_base_yaw.ctrl",
+        "actuator.m_finger_left.ctrl",
+        "actuator.m_finger_right.ctrl"
+      ],
+      "rationale": "Unchanged. Control-effort penalty across all six actuators (mean -0.028) is small and does not dominate."
+    },
+    {
+      "name": "smoothness__j_elbow",
+      "weight": 0.0005,
+      "expression": "-abs(joint.j_elbow.qvel) - abs(joint.j_shoulder.qvel) - abs(joint.j_wrist.qvel) - abs(joint.j_base_yaw.qvel)",
+      "symbols": [
+        "joint.j_elbow.qvel",
+        "joint.j_shoulder.qvel",
+        "joint.j_wrist.qvel",
+        "joint.j_base_yaw.qvel"
+      ],
+      "rationale": "Unchanged. Mean -0.0503 is smaller than progress (+0.09) at this weight, so it does not currently suppress reach."
+    },
+    {
+      "name": "safety__j_base_yaw",
+      "weight": 0.05,
+      "expression": "-max(abs(joint.j_base_yaw.qpos) - 0.5, 0.0)",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "rationale": "Unchanged. j_base_yaw never saturated and this term averaged 0.0; the 0.5 rad threshold remains an assumption to check against the URDF limits."
+    },
+    {
+      "name": "bonus__shelf_target",
+      "weight": 2.0,
+      "expression": "clamp(1.0 - abs(site.shelf_target.pos.z - site.payload_center.pos.z) / 0.03, 0.0, 1.0)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Unchanged. Shaping bonus within 0.03 m of shelf height, matching the success termination; it was 0 because no episode reached shelf height."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "abs(site.shelf_target.pos.z - site.payload_center.pos.z) < 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "success_at_shelf_height"
+    },
+    {
+      "name": "drop_payload_center",
+      "predicate": "site.payload_center.pos.z < site.grip_center.pos.z - 0.15",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.grip_center.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    },
+    {
+      "name": "yaw_limit_j_base_yaw",
+      "predicate": "abs(joint.j_base_yaw.qpos) > 1.5",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "cause_label": "joint_limit_violation"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.0
+      ],
+      "advance_when": "success rate over 200 episodes >= 0.8"
+    },
+    {
+      "stage": 1,
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "advance_when": "success rate over 200 episodes >= 0.8"
+    },
+    {
+      "stage": 1,
+      "parameter": "payload_mass",
+      "range": [
+        0.1,
+        0.5
+      ],
+      "advance_when": "success rate over 200 episodes >= 0.8"
+    },
+    {
+      "stage": 2,
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.05,
+        0.05
+      ],
+      "advance_when": "success rate over 200 episodes >= 0.75"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_mass",
+      "range": [
+        0.1,
+        1.0
+      ],
+      "advance_when": "success rate over 200 episodes >= 0.75"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.05,
+        0.05
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.1,
+        1.0
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_initial_offset_x",
+      "range": [
+        -0.05,
+        0.05
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "grip_friction",
+      "range": [
+        0.5,
+        1.2
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_c130f5d0d4b3",
+  "motivating_batch_id": "rb_79267b1824ae"
+}

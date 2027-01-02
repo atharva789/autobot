@@ -1,0 +1,191 @@
+{
+  "scaffold_id": "sc_aef9f4700b21",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload_center",
+      "weight": 1.0,
+      "expression": "-abs(site.payload_center.pos.z - site.shelf_target.pos.z)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Drives the payload_center site vertically toward the shelf_target height. The z-distance penalty is the main lift signal."
+    },
+    {
+      "name": "alignment__shelf_target",
+      "weight": 0.3,
+      "expression": "-abs(site.payload_center.pos.x - site.shelf_target.pos.x) - abs(site.payload_center.pos.y - site.shelf_target.pos.y)",
+      "symbols": [
+        "site.shelf_target.pos.x",
+        "site.payload_center.pos.x",
+        "site.shelf_target.pos.y",
+        "site.payload_center.pos.y"
+      ],
+      "rationale": "Keeps the payload over the shelf in the horizontal plane so it lands on the shelf rather than beside it. Uses absolute differences, not a Euclidean norm, because sqrt is not allowed."
+    },
+    {
+      "name": "contact__grip_center",
+      "weight": 0.3,
+      "expression": "-abs(site.grip_center.pos.z - site.payload_center.pos.z)",
+      "symbols": [
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Keeps the grip_center site at the payload's height so the hand stays coupled to the payload while lifting."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 0.3,
+      "expression": "-abs(site.grip_center.pos.x - site.payload_center.pos.x) - abs(site.grip_center.pos.y - site.payload_center.pos.y)",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y"
+      ],
+      "rationale": "Replaces the inert left-touch term. Rollouts show contact only on the right pad (2_pad_right), so this centers grip_center horizontally on the payload to keep the right pad on the payload. Uses absolute differences, not a norm, because sqrt is not allowed."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.005,
+      "expression": "-abs(actuator.m_shoulder.force)",
+      "symbols": [
+        "actuator.m_shoulder.force"
+      ],
+      "rationale": "Penalizes shoulder actuator effort to discourage saturating the lift joint and encourage efficient lifting."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": 0.005,
+      "expression": "-abs(actuator.m_elbow.force)",
+      "symbols": [
+        "actuator.m_elbow.force"
+      ],
+      "rationale": "Penalizes elbow actuator effort, the second major lift actuator."
+    },
+    {
+      "name": "effort__m_wrist",
+      "weight": 0.005,
+      "expression": "-abs(actuator.m_wrist.force)",
+      "symbols": [
+        "actuator.m_wrist.force"
+      ],
+      "rationale": "Penalizes wrist effort to keep the payload orientation stable with low torque."
+    },
+    {
+      "name": "effort__m_base_yaw",
+      "weight": 0.005,
+      "expression": "-abs(actuator.m_base_yaw.force)",
+      "symbols": [
+        "actuator.m_base_yaw.force"
+      ],
+      "rationale": "Penalizes base yaw effort so the robot does not rotate excessively while lifting."
+    },
+    {
+      "name": "effort__m_finger_left",
+      "weight": 0.002,
+      "expression": "-abs(actuator.m_finger_left.force)",
+      "symbols": [
+        "actuator.m_finger_left.force"
+      ],
+      "rationale": "Penalizes left finger clamping force beyond what is needed to hold the payload."
+    },
+    {
+      "name": "effort__m_finger_right",
+      "weight": 0.002,
+      "expression": "-abs(actuator.m_finger_right.force)",
+      "symbols": [
+        "actuator.m_finger_right.force"
+      ],
+      "rationale": "Penalizes right finger clamping force beyond what is needed to hold the payload."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "shelf_reached_payload_center",
+      "predicate": "site.payload_center.pos.z >= site.shelf_target.pos.z - 0.03",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "dropped_payload_center",
+      "predicate": "site.payload_center.pos.z < 0.05",
+      "symbols": [
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.0
+      ],
+      "advance_when": "success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "advance_when": "success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.05,
+        0.05
+      ],
+      "advance_when": "success rate >= 0.8 over the last 500 episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.5
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.05,
+        0.05
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "actuator_gain",
+      "range": [
+        0.9,
+        1.1
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_0e7e3e161d19",
+  "motivating_batch_id": "rb_8e7afc3976e4"
+}

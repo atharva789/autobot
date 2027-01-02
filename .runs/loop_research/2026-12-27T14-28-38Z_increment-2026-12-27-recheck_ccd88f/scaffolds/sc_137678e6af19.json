@@ -1,0 +1,177 @@
+{
+  "scaffold_id": "sc_137678e6af19",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload_center",
+      "weight": 1.0,
+      "expression": "-abs(site.payload_center.pos.z - site.shelf_target.pos.z)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Dense shaping that penalizes the vertical gap between the payload center and the shelf target site, so the policy gets a gradient at every step toward shelf height."
+    },
+    {
+      "name": "bonus__shelf_target",
+      "weight": 2.0,
+      "expression": "clamp(0.03 - abs(site.payload_center.pos.z - site.shelf_target.pos.z), 0.0, 0.03)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Sparse-like bonus that only pays out inside a 0.03 band around the shelf target height, rewarding final placement rather than passing through it."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.5,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Rewards left-finger contact with the payload, since the lift can only succeed if the payload is held; the touch sensor is the only contact signal in the schema."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 0.5,
+      "expression": "-abs(site.grip_center.pos.z - site.payload_center.pos.z)",
+      "symbols": [
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Keeps the grip site at the payload's height so the hand lifts the payload from its center instead of slipping under or above it."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.01,
+      "expression": "-abs(actuator.m_shoulder.force)",
+      "symbols": [
+        "actuator.m_shoulder.force"
+      ],
+      "rationale": "Penalizes shoulder actuator force so the lift is achieved with a moderate torque profile instead of saturating the shoulder motor."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": 0.01,
+      "expression": "-abs(actuator.m_elbow.force)",
+      "symbols": [
+        "actuator.m_elbow.force"
+      ],
+      "rationale": "Penalizes elbow actuator force, which carries most of the vertical load during the lift, to discourage brute-force solutions."
+    },
+    {
+      "name": "effort__m_wrist",
+      "weight": 0.01,
+      "expression": "-abs(actuator.m_wrist.force)",
+      "symbols": [
+        "actuator.m_wrist.force"
+      ],
+      "rationale": "Penalizes wrist actuator force so the policy does not use wrist torque to compensate for poor arm posture."
+    },
+    {
+      "name": "smoothness__j_elbow",
+      "weight": 0.01,
+      "expression": "-abs(joint.j_elbow.qvel)",
+      "symbols": [
+        "joint.j_elbow.qvel"
+      ],
+      "rationale": "Penalizes elbow joint velocity to reduce jerky motion that could destabilize the payload during the lift."
+    },
+    {
+      "name": "safety__j_base_yaw",
+      "weight": 0.05,
+      "expression": "-abs(joint.j_base_yaw.qpos)",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "rationale": "Regularizes base yaw toward zero so the robot lifts the payload without rotating away from the shelf."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_payload_center",
+      "predicate": "abs(site.payload_center.pos.z - site.shelf_target.pos.z) < 0.03",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "dropped_payload_center",
+      "predicate": "site.payload_center.pos.z < 0.05",
+      "symbols": [
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "payload_mass",
+      "range": [
+        0.1,
+        0.4
+      ],
+      "advance_when": "success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "payload_mass",
+      "range": [
+        0.1,
+        0.7
+      ],
+      "advance_when": "success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_mass",
+      "range": [
+        0.1,
+        1.0
+      ],
+      "advance_when": "success rate >= 0.7 over the last 500 episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.1,
+        1.0
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_friction",
+      "range": [
+        0.4,
+        1.0
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": null,
+  "motivating_batch_id": null
+}

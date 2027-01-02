@@ -1,0 +1,87 @@
+# Research-day experiment manifest — spec 012, build order step 7+ (research phase).
+#
+# Queues the proposal in
+# specs/012-schema-conditioned-policy-synthesis/increments/2026-12-28-reward-feedback-trend.md.
+# Implemented and executed the same day this manifest was written (not left for a future firing),
+# following 2026-12-26/2026-12-27's own precedent: no unexecuted backlog item was waiting, and
+# the mechanism is small and self-contained.
+purpose: research-proposal
+created: 2026-12-28
+created_by: routine/daily-loop-research
+increment: specs/012-schema-conditioned-policy-synthesis/increments/2026-12-28-reward-feedback-trend.md
+targets_gate: >
+  none directly -- extends 2026-12-26's show_reward_feedback mechanism as an independent sibling
+  of 2026-12-27's reward_feedback_flag_smallest_term. One level below G2/G3 (loop-contract.md C3),
+  not an independent new thread and not stacked on the unrelated 2026-12-14..2026-12-24
+  stagnation/uncovered-entity chain.
+tau_source: not applicable -- this mechanism does not touch structural_diff/tau.
+motivating_run: not a single run; grep across packages/research/loop_research/scaffold_loop.py
+  (`grep -n "mean_reward\b"`) confirms RolloutBatch.mean_reward was read exactly once before this
+  increment, as the current batch's own isolated snapshot, never compared against a previous
+  batch.
+motivating_observation: >
+  scaffold_loop.py's stagnation_feedback_line (increment 2026-12-18) already compares
+  scaffolds[-2] against scaffolds[-1] under structural_diff -- a parent/child comparison on an
+  ordered, append-only list. batches is the same kind of list and nothing applies that pattern to
+  RolloutBatch.mean_reward: a model revising a scaffold sees this batch's reward in complete
+  isolation, with no signal about whether its own last edit raised or lowered it. This manifest
+  applies the same already-proven pattern to a different already-collected field.
+change:
+  file: packages/research/loop_research/scaffold_loop.py
+  status: implemented 2026-12-28
+  description: >
+    New opt-in ScaffoldLoopConfig field reward_feedback_show_trend: bool = False, requiring
+    show_reward_feedback=True (eager validation, same fail-fast pattern as every other
+    flag-requires-its-parent check in this file). Independent sibling of
+    reward_feedback_flag_smallest_term under the same parent; composes with it in either
+    combination. When both are True and a previous batch exists (len(batches) >= 2),
+    reward_feedback_line gains one further clause naming whether this batch's mean_reward
+    increased, decreased, or stayed the same relative to batches[-2].mean_reward, and by how
+    much. Zero new state, zero new RolloutBatch field, zero new model call. Renders nothing on
+    the first batch or when show_reward_feedback is False. No gate/tau/diff-formula/contract file
+    touched; RolloutBatch.mean_reward read, never written.
+method: >
+  Matched pair of live runs on dev-a, show_reward_feedback=True on both arms (required), differing
+  only in reward_feedback_show_trend, same max_revisions/episodes_per_batch/step_budget/seed shape
+  as every prior recheck in this project for comparability. For each arm independently: a
+  regression event is batch index i where batches[i].mean_reward < batches[i-1].mean_reward,
+  computed identically and post-hoc for both arms. A regression is eligible iff batches[i+1]
+  exists; it recovers iff batches[i+1].mean_reward > batches[i].mean_reward. Compares the two
+  arms' recovery rates across their own eligible regression events.
+confirms_if: >
+  The named (True) arm recovers its own eligible reward regressions in a strictly greater fraction
+  than the matched (False) arm recovers its own.
+refutes_if: >
+  The named arm's recovery rate is no greater than the matched arm's -- showing the trend produced
+  no detectable difference.
+cost_estimate_usd: 0.0
+status: executed
+executed: 2026-12-28
+result_run: .runs/loop_research/2026-12-28T14-31-12Z_increment-2026-12-28-recheck_40d9a9/run.json
+outcome: inconclusive
+outcome_note: >
+  Implemented reward_feedback_show_trend exactly per the change description above (7 new tests,
+  173/173 loop_research tests pass). Executed the matched-pair live recheck via
+  increment_2026_12_28_recheck.py: show_reward_feedback=True on both arms, differing only in
+  reward_feedback_show_trend, same shared config shape as every prior recheck. Both arms completed
+  all 3 revisions (3 batches each, indices 0-2). The named arm's only regression was at
+  batch_index=2 (-1.131586 -> -1.283971); the matched arm's only regression was also at
+  batch_index=2 (-0.786694 -> -0.795186). Neither is eligible under this recheck's own definition
+  (eligibility requires batches[i+1], and there is no batches[3] at max_revisions=3) -- so outcome
+  is inconclusive, not refutes_if: no eligible regression event occurred in either arm. Honest
+  observation beyond the pre-registered check: this is a design-budget artifact of the recheck
+  script, not a property of the mechanism -- max_revisions=3 only ever yields 3 batches, so a
+  regression landing at the last index (as it did, independently, in both arms this run) can never
+  be eligible regardless of which arm or flag is in play. Named as the concrete residual for the
+  increment that follows: a future recheck of this same flag needs either a larger max_revisions
+  or an eligibility precondition check before committing a seed/config pair. G1 on the named arm's
+  final scaffold: passed=True, score=1.0 (no regression). Full detail in the increment's own §7
+  (added 2026-12-28).
+note: >
+  Proposed and implemented same day (no unexecuted backlog item was waiting), following
+  2026-12-26/2026-12-27's own precedent rather than the propose/day-N, execute/day-N+1 split used
+  2026-11-09 through 2026-12-24. Build order remains 7/8 (step 8 externally blocked on
+  evals/policy_synthesis/holdout/, not read beyond the pre-existing filename listing other firings
+  already flagged). No gate/tau/rubric criterion touched; structural_diff.py/tau.py/g1.py
+  untouched. No holdout-* schema content read. .runs/ history appended only. No Compose service
+  added.

@@ -1,0 +1,224 @@
+{
+  "scaffold_id": "sc_fb114bdff682",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__shelf_target",
+      "weight": 1.0,
+      "expression": "-abs(site.payload_center.pos.z - site.shelf_target.pos.z)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Unchanged. Dense shaping that drives payload_center height toward the shelf_target height, the task goal."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.3,
+      "expression": "clamp(sensor.s_touch_left, 0, 1) * clamp(abs(joint.j_finger_left.qpos), 0, 1)",
+      "symbols": [
+        "sensor.s_touch_left",
+        "joint.j_finger_left.qpos"
+      ],
+      "rationale": "Changed the finger gate from clamp(qpos, 0, 1) to clamp(abs(qpos), 0, 1). The evidence shows this term paid 0.0 with contact_events empty, and the positive-is-closed sign was never confirmed, so the gate no longer depends on that sign. The touch sensor input is unchanged."
+    },
+    {
+      "name": "contact__j_finger_left",
+      "weight": 0.3,
+      "expression": "clamp(1 - (abs(site.grip_center.pos.x - site.payload_center.pos.x) + abs(site.grip_center.pos.y - site.payload_center.pos.y) + abs(site.grip_center.pos.z - site.payload_center.pos.z)) / 0.15, 0, 1) * clamp(abs(joint.j_finger_left.qpos), 0, 1)",
+      "symbols": [
+        "joint.j_finger_left.qpos",
+        "site.grip_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.x",
+        "site.payload_center.pos.y",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Widened the proximity scale from 0.05 m to 0.15 m (L1). Alignment (-0.15) and safety (-0.22) show the grip_center rarely came within 5 cm of payload_center, so the old gate gave no gradient. The finger gate now uses abs(qpos) for the same sign-agnostic reason as the touch term. The 0.0 mean means this direction is still unconfirmed."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 0.5,
+      "expression": "-abs(site.grip_center.pos.x - site.payload_center.pos.x) - abs(site.grip_center.pos.y - site.payload_center.pos.y)",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y"
+      ],
+      "rationale": "Unchanged. Keeps the grip site horizontally centered over the payload in x and y; its -0.15 mean is the main live gradient toward the payload."
+    },
+    {
+      "name": "safety__grip_center",
+      "weight": 0.5,
+      "expression": "-clamp(abs(site.grip_center.pos.z - site.payload_center.pos.z) - 0.05, 0, 1)",
+      "symbols": [
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Unchanged. Penalizes vertical grip-to-payload separation beyond 5 cm as an early slip signal; the -0.22 mean matches the slip terminations."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.02,
+      "expression": "-abs(actuator.m_shoulder.ctrl)",
+      "symbols": [
+        "actuator.m_shoulder.ctrl"
+      ],
+      "rationale": "Unchanged. Penalizes shoulder control effort on the main lift actuator."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": 0.02,
+      "expression": "-abs(actuator.m_elbow.ctrl)",
+      "symbols": [
+        "actuator.m_elbow.ctrl"
+      ],
+      "rationale": "Unchanged. Penalizes elbow control effort on the second lift actuator."
+    },
+    {
+      "name": "effort__m_wrist",
+      "weight": 0.01,
+      "expression": "-abs(actuator.m_wrist.ctrl)",
+      "symbols": [
+        "actuator.m_wrist.ctrl"
+      ],
+      "rationale": "Unchanged. Penalizes wrist control effort so the wrist stays quiet during the lift."
+    },
+    {
+      "name": "smoothness__j_shoulder",
+      "weight": 0.01,
+      "expression": "-abs(joint.j_shoulder.qvel)",
+      "symbols": [
+        "joint.j_shoulder.qvel"
+      ],
+      "rationale": "Unchanged. Penalizes shoulder joint velocity to discourage jerky lifts that could shake the payload loose."
+    },
+    {
+      "name": "stability__j_base_yaw",
+      "weight": 0.01,
+      "expression": "-abs(joint.j_base_yaw.qpos) - abs(joint.j_base_yaw.qvel)",
+      "symbols": [
+        "joint.j_base_yaw.qpos",
+        "joint.j_base_yaw.qvel"
+      ],
+      "rationale": "Unchanged from revision 1. Base yaw saturation was 0.0, so the reduced weight of 0.01 stays and does not drown the grasp signal."
+    },
+    {
+      "name": "bonus__payload_center",
+      "weight": 2.0,
+      "expression": "clamp(1 - abs(site.payload_center.pos.z - site.shelf_target.pos.z) / 0.03, 0, 1)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Unchanged. Completion bonus ramping to full value within 3 cm of shelf height; it has not paid out because no episode reached shelf height."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "abs(site.payload_center.pos.z - site.shelf_target.pos.z) < 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "slip_grip_center",
+      "predicate": "abs(site.grip_center.pos.z - site.payload_center.pos.z) > 0.08",
+      "symbols": [
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "payload_slipped"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "payload_mass_kg",
+      "range": [
+        0.05,
+        0.1
+      ],
+      "advance_when": "success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "payload_mass_kg",
+      "range": [
+        0.05,
+        0.5
+      ],
+      "advance_when": "success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "shelf_height_offset_m",
+      "range": [
+        -0.01,
+        0.01
+      ],
+      "advance_when": "success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "shelf_height_offset_m",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "advance_when": "success rate >= 0.75 over the last 500 episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass_kg",
+      "range": [
+        0.05,
+        0.5
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_start_x_m",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset_m",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "grip_friction",
+      "range": [
+        0.6,
+        1.2
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_6f4b4f266c0c",
+  "motivating_batch_id": "rb_214080347d75"
+}

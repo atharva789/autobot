@@ -53,19 +53,44 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-08-03** · build order: steps 1–3 partially implemented · first local run recorded
+**2027-01-02** · build order: still 7/8 (step 8 externally blocked on `evals/policy_synthesis/holdout/`
+being placeholder-only) · executed 2026-12-31's queued backlog item — combined three
+already-confirmed feedback mechanisms at once for the first time, live result: **refutes_if**
 
-First smoke of the loop ran locally on a substitute provider (Haiku via the repo's `claude-code`
-adapter, subscription auth, $0 API spend), pending OpenAI credits. One evidence-dense call emitted
-a 5-reward-term, 4-termination scaffold for schema `dev-a`; **G1 passed at score 1.0**
-(21/21 symbols resolved). The G1 resolver carries 6 passing tests, including proof it fails
-scaffolds with fabricated entities. Evidence:
-[`run.json`](.runs/loop_research/2026-08-03T01-42-44Z_smoke_19ffde/run.json).
+This firing's bootstrap again hard-coded `daily-loop-research.v1.md` (no step 0), and again began
+rebuilding step 1 (`TrainingScaffold` compiler-to-MuJoCo) against a bare `master` checkout — a
+duplicate compiler, a hand-written `dev-a` baseline, and a real MuJoCo rollout, all run
+successfully — before a rejected `git push` (`! [rejected] ... fetch first`) surfaced
+`origin/routine/experiments` 250+ commits ahead with build order already at 7/8. Reset to it before
+anything reached `origin`; nothing from the duplicate was pushed. One detail from the discarded
+attempt is worth recording because it was real, independent confirmation, not duplicated work: it
+re-found, from scratch, the exact `<compiler angle="radian"/>` unit bug `dev-a.xml` was fixed for
+on 2026-08-25 — a second, independent derivation of the same bug by running real physics, which is
+some evidence the fix was correct, not merely unexamined since.
 
-Honest boundaries: no MuJoCo compilation or training has run (step 1's gate is unmet); dev-b and
-both holdout schemas do not exist yet; the negative control (step 4) is not implemented, so G1's
-pass is not yet calibrated against a cheating loop. A daily local budget check unlocks the OpenAI
-compute plane when credits exceed $500 ([`budget log`](routines/budget-log.md)).
+2027-01-01's own queue manifest was `status: pending_execution` — its recheck script existed
+(`increment_2027_01_01_recheck.py`) but had not been run to completion and committed. Executed it
+today for real against the local `claude-code`/haiku+sonnet substitute provider: both arms (three
+mechanisms combined vs. all three off) completed all 3 revisions, 4 cheap-tier calls each, 0
+frontier escalations. **Result, read directly from the committed run log: `refutes_if`.** Of the
+three independently-reused sub-checks — coverage (2026-12-16's criterion), stagnation self-diff
+(2026-12-18's), reward-feedback diagnosis (2026-12-26's) — stagnation reproduced its own confirmed
+shape (`confirms_if`: post-stagnation diff 0.0601 vs. baseline's 0.006, both exceeding τ=0.0278,
+driven by a real `symbol_set` move, not a cheap component), but coverage (combined delta 1 ==
+baseline delta 1 — no larger shrink) and reward-feedback (no revision's diagnosis cited its own
+reward numerals verbatim) did not. Per the pre-registered rollup, any refuting sub-check makes the
+overall result `refutes_if` — two of three previously-confirmed-alone mechanisms stopped
+reproducing their effect once combined with the other two. This cannot distinguish "the three
+signals interfere" from "a longer combined prompt dilutes attention generally," named as the
+residual for whoever follows. G1 passed (1.0) on the combined arm's final scaffold throughout. Full
+detail:
+[increment §7](specs/012-schema-conditioned-policy-synthesis/increments/2027-01-01-confirmed-feedback-interaction-check.md#7-live-recheck-result-executed-2027-01-02),
+[run.json](.runs/loop_research/2027-01-02T14-28-41Z_increment-2027-01-01-recheck_49d696/run.json).
+`tests/test_loop_research_*.py`: 178/178 pass (unchanged — no production code edited today).
+
+No gate/τ/rubric file touched. No `holdout-*` schema content read. No Compose service added. The
+stale-bootstrap trigger fix remains unapplied by design — a routine firing does not repoint its own
+trigger unilaterally (routines/registry.md).
 <!-- ROUTINE:END -->
 
 ### Why the direction changed
@@ -230,7 +255,9 @@ Next.js + optional Electron shell                    FastAPI + RobotWorkspaceSDK
                                                         |
                                              packages/research
                                              strategies, prompts,
-                                             experiments, metrics, storage
+                                             experiments, metrics, storage,
+                                             loop_research (spec 012 — schema-conditioned
+                                             policy synthesis, self-contained)
 ```
 
 Allowed dependency directions:
@@ -328,10 +355,13 @@ apps/
 packages/
 ├── pipeline/                    shared deterministic robotics kernel
 └── research/                    loops, strategies, experiments, metrics, prompts, agent eval POC
+    └── loop_research/           spec 012 — TrainingScaffold, MuJoCo compiler, G1-G4 gates
 
 specs/                           Spec Kit feature directories and acceptance contracts
 tests/                           backend, pipeline, research, and frontend-contract tests
 evals/                           protected robot-design tasks plus trace/loop evaluation tooling
+├── policy_synthesis/dev/        spec 012 development schemas (dev-a; dev-b not yet added)
+└── policy_synthesis/holdout/    spec 012 held-out schemas — generalization test, untouched by design
 supabase/migrations/             hosted schema history and grammar catalog migrations
 docs/                            detailed GitBook-compatible documentation
 ```

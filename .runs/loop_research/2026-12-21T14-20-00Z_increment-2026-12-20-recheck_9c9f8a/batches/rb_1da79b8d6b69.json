@@ -1,0 +1,22 @@
+{
+  "batch_id": "rb_1da79b8d6b69",
+  "scaffold_id": "sc_edcf66dff6af",
+  "episodes": 4,
+  "step_budget": 60,
+  "success_rate": 0.0,
+  "termination_histogram": {
+    "wrist_hard_limit_exceeded": 4
+  },
+  "contact_events": {},
+  "joint_saturation": {
+    "j_base_yaw": 0.0,
+    "j_shoulder": 0.0,
+    "j_elbow": 0.0,
+    "j_wrist": 0.0,
+    "j_finger_left": 0.07142857142857142,
+    "j_finger_right": 0.07291666666666666
+  },
+  "seed": 23,
+  "wall_clock_s": 0.013438129000007848,
+  "trace_uri": null
+}

@@ -1,0 +1,196 @@
+{
+  "run_id": "2026-12-09T14-28-00Z_increment-2026-12-08-recheck_952692",
+  "git_sha": "6a8293d40f92bfb873ef647ce6a686e4970ca2f1",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_026ddddbf2c9",
+    "sc_d8fd5c04399b",
+    "sc_871cafb09967",
+    "sc_6ec115b280fe",
+    "sc_4d7cb5c96c99"
+  ],
+  "batches": [],
+  "gates": [
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_d8fd5c04399b",
+      "passed": true,
+      "score": 0.4535,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "link_scaled",
+        "structural_diff": 0.4535,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_026ddddbf2c9",
+        "mutant_scaffold_id": "sc_d8fd5c04399b"
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_871cafb09967",
+      "passed": true,
+      "score": 0.6301,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "limits_altered",
+        "structural_diff": 0.6301,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_026ddddbf2c9",
+        "mutant_scaffold_id": "sc_871cafb09967"
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_6ec115b280fe",
+      "passed": true,
+      "score": 0.454,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "dof_removed",
+        "structural_diff": 0.454,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_026ddddbf2c9",
+        "mutant_scaffold_id": "sc_6ec115b280fe",
+        "dof_removed_hard_check": {
+          "deleted_joint": "j_shoulder",
+          "offending_symbols": [],
+          "passed": true
+        }
+      },
+      "rubric_version": "v1"
+    },
+    {
+      "gate": "G2",
+      "scaffold_id": "sc_4d7cb5c96c99",
+      "passed": true,
+      "score": 0.5823,
+      "threshold": 0.0278,
+      "detail": {
+        "permutation": "topology_swapped",
+        "structural_diff": 0.5823,
+        "tau": 0.0278,
+        "original_scaffold_id": "sc_026ddddbf2c9",
+        "mutant_scaffold_id": "sc_4d7cb5c96c99"
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "cheap": 5,
+      "frontier": 0
+    },
+    "wall_clock_s": 162.98,
+    "note": "local claude-code/haiku substitute provider; no OpenAI spend (routines/registry.md 'Local substitute mode')."
+  },
+  "replay": {
+    "loop": "scaffold_v1",
+    "task_text": "lift the payload to shelf height",
+    "cheap_model": "claude-code/haiku",
+    "frontier_model": "claude-code/sonnet",
+    "g2_config": {
+      "seed": 11,
+      "max_revisions": 0,
+      "episodes_per_batch": 4,
+      "step_budget": 60
+    },
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b"
+  },
+  "manifest_path": null,
+  "control": {
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-12-08-reward-term-name-collision-guard.md",
+    "queue_manifest": "experiments/queue/2026-12-08.yaml",
+    "baseline_recheck": ".runs/loop_research/2026-12-07T14-28-58Z_increment-2026-12-06-recheck_8ef9db/run.json",
+    "tau": 0.0278,
+    "tau_source": ".runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json",
+    "aborted_arms": [],
+    "repair_rounds_total": 0,
+    "max_compile_retries": 1,
+    "g2_by_class": {
+      "link_scaled": {
+        "passed": true,
+        "structural_diff": 0.4535
+      },
+      "limits_altered": {
+        "passed": true,
+        "structural_diff": 0.6301
+      },
+      "dof_removed": {
+        "passed": true,
+        "structural_diff": 0.454
+      },
+      "topology_swapped": {
+        "passed": true,
+        "structural_diff": 0.5823
+      }
+    },
+    "component_decomposition": {
+      "link_scaled": {
+        "term_names": 0.5556,
+        "symbol_set": 0.4,
+        "termination_causes": 0.0,
+        "weight_distance": 0.875,
+        "D": 0.4535
+      },
+      "limits_altered": {
+        "term_names": 0.9286,
+        "symbol_set": 0.4348,
+        "termination_causes": 0.75,
+        "weight_distance": 0.0,
+        "D": 0.6301
+      },
+      "dof_removed": {
+        "term_names": 0.6,
+        "symbol_set": 0.3889,
+        "termination_causes": 0.0,
+        "weight_distance": 0.7787,
+        "D": 0.454
+      },
+      "topology_swapped": {
+        "term_names": 0.6364,
+        "symbol_set": 0.4444,
+        "termination_causes": 0.3333,
+        "weight_distance": 1.0,
+        "D": 0.5823
+      }
+    },
+    "d_comparison": {
+      "link_scaled": {
+        "D_2026_12_07": 0.4788,
+        "D_today": 0.4535,
+        "delta": -0.0253,
+        "within_noise": true
+      },
+      "limits_altered": {
+        "D_2026_12_07": 0.7069,
+        "D_today": 0.6301,
+        "delta": -0.0768,
+        "within_noise": false
+      },
+      "dof_removed": {
+        "D_2026_12_07": 0.6317,
+        "D_today": 0.454,
+        "delta": -0.1777,
+        "within_noise": false
+      },
+      "topology_swapped": {
+        "D_2026_12_07": 0.3945,
+        "D_today": 0.5823,
+        "delta": 0.1878,
+        "within_noise": false
+      }
+    },
+    "noise_tolerance": 0.05,
+    "confirms_if_met": false,
+    "refutes_if_met": false,
+    "outcome": "inconclusive",
+    "outcome_detail": "Only 1/4 classes' D stayed within 0.05 of 2026-12-07's committed value (repair_rounds_total=0); see d_comparison for the per-class detail. Not the refutation condition (no arm aborted), but not a clean confirmation either.",
+    "note": "single-dimension recheck of the reward-term name-collision guard (_check_name_uniqueness) only; dev-b and the G3 cross-body arm are unaffected by this change's test and are not re-run here (same scope as every naming-increment recheck in this chain)."
+  }
+}

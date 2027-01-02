@@ -1,0 +1,190 @@
+{
+  "run_id": "2027-01-02T14-28-41Z_increment-2027-01-01-recheck_49d696",
+  "git_sha": "c6af1063b8ffb2e520407489a0b95662d82365b0",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_cb8194b9bf07",
+    "sc_18681bcf4dcc",
+    "sc_0ffde60fbc8f",
+    "sc_d4b4843aa543",
+    "sc_565c6d13ef13",
+    "sc_31017d675e99",
+    "sc_7371eceef279",
+    "sc_e00f905a0cf2"
+  ],
+  "batches": [
+    "rb_e9b2d8c566ac",
+    "rb_ce1872639170",
+    "rb_4fc6d99c7e97",
+    "rb_94d40d0ca1e3",
+    "rb_2e7656546762",
+    "rb_ac80611a4baf"
+  ],
+  "gates": [],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "combined_arm": {
+        "cheap": 4,
+        "frontier": 0
+      },
+      "baseline_arm": {
+        "cheap": 4,
+        "frontier": 0
+      }
+    },
+    "wall_clock_s": 207.32,
+    "note": "local claude-code/haiku+sonnet substitute provider (routines/registry.md 'Local substitute mode'); this project's own cost accounting reports usd_total=0.0 for this provider."
+  },
+  "replay": {
+    "loop": "scaffold_v1",
+    "task_text": "lift the payload to shelf height",
+    "cheap_model": "claude-code/haiku",
+    "frontier_model": "claude-code/sonnet",
+    "shared_config": {
+      "max_revisions": 3,
+      "episodes_per_batch": 4,
+      "step_budget": 60,
+      "seed": 23
+    },
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+    "tau_source_run": ".runs/loop_research/2026-08-06T13-35-51Z_step5_e3a5ab/run.json",
+    "tau": 0.0278
+  },
+  "manifest_path": null,
+  "control": {
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2027-01-01-confirmed-feedback-interaction-check.md",
+    "queue_manifest": "experiments/queue/2027-01-01.yaml",
+    "combined_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "status": "completed",
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 0
+      }
+    },
+    "baseline_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "status": "completed",
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 0
+      }
+    },
+    "sub_checks": {
+      "coverage": {
+        "precondition_met": true,
+        "combined_rev0_count": 12,
+        "combined_rev1_count": 11,
+        "baseline_rev0_count": 9,
+        "baseline_rev1_count": 8,
+        "combined_delta": 1,
+        "baseline_delta": 1,
+        "g1_combined_rev1_passed": true,
+        "sub_outcome": "refutes_if"
+      },
+      "stagnation": {
+        "precondition_met": true,
+        "combined_diffs": [
+          0.1168,
+          0.0037,
+          0.0601
+        ],
+        "baseline_diffs": [
+          0.0798,
+          0.0558,
+          0.006
+        ],
+        "events": [
+          {
+            "position": 1,
+            "combined_next_diff": 0.0601,
+            "baseline_next_diff": 0.006,
+            "component_breakdown": {
+              "term_names": 0.1111,
+              "symbol_set": 0.0625,
+              "termination_causes": 0.0,
+              "normalized_weight_distance": 0.0
+            },
+            "non_cheap_component_moved": true,
+            "holds": true
+          }
+        ],
+        "sub_outcome": "confirms_if"
+      },
+      "reward_feedback": {
+        "precondition_met": true,
+        "per_revision": [
+          {
+            "revision": 1,
+            "numerals_checked": {
+              "mean_total": "-0.3753",
+              "term:progress__shelf_target": "0.205",
+              "term:alignment__payload_center": "-0.03",
+              "term:contact__s_touch_left": "0.0",
+              "term:bonus__payload": "0.0",
+              "term:effort__m_shoulder": "-0.0009",
+              "term:smoothness__j_wrist": "-0.5362",
+              "term:stability__j_base_yaw": "-0.0131"
+            },
+            "combined_diagnosis": "Every episode ended by timeout or base yaw excursion, with no success or drop, and the payload spent most steps resting on the table (payload_box_table contacts: 60, progress mean about 0.2). The wrist-velocity penalty is the largest negative term (mean -0.536, weight 0.01) and pushes the policy toward stillness, while the only grasp signal, s_touch_left, never fires (mean 0.0) even though the fingers touch on the right pad (2_pad_right: 10), so the scaffold has no grasp signal for the side that is actually in contact.",
+            "baseline_diagnosis": "All 4 episodes ended with payload_released and contact_events was empty, so the payload slipped out of the grip before the height rewards could pay off, and the left-finger touch term never fired. The right finger sat at its joint limit in 25% of steps, which suggests a slam-closing grasp rather than a sustained hold.",
+            "combined_hits": [],
+            "baseline_hits": [],
+            "confirmed_at_this_revision": false
+          },
+          {
+            "revision": 2,
+            "numerals_checked": {
+              "mean_total": "-0.1804",
+              "term:progress__shelf_target": "0.2184",
+              "term:alignment__payload_center": "-0.03",
+              "term:contact__s_touch_left": "0.0",
+              "term:contact__grip_center": "-0.2338",
+              "term:bonus__payload": "0.0",
+              "term:effort__m_shoulder": "-0.001",
+              "term:smoothness__j_wrist": "-0.1223",
+              "term:stability__j_base_yaw": "-0.0117"
+            },
+            "combined_diagnosis": "The payload never leaves the table (40 payload_box_table contacts, 0 drops, 0 successes), and the two largest negative terms, contact__grip_center (-0.234) and smoothness__j_wrist (-0.122), outweigh the lift progress signal (+0.218), so the net incentive does not favor lifting. Two of four episodes also ended on base_yaw_excursion, which the stability term already penalizes.",
+            "baseline_diagnosis": "All 4 episodes ended with payload_released and no touch contact was registered, so the payload slips out of the grasp before reaching shelf height. The left finger sits at its limit in 50% of steps and the right in 25%, which suggests the fingers close to their stops without a firm hold on the payload.",
+            "combined_hits": [],
+            "baseline_hits": [],
+            "confirmed_at_this_revision": false
+          },
+          {
+            "revision": 3,
+            "numerals_checked": {
+              "mean_total": "0.1280",
+              "term:progress__shelf_target": "0.2217",
+              "term:alignment__payload_center": "-0.03",
+              "term:contact__s_touch_left": "0.0",
+              "term:contact__grip_center": "-0.03",
+              "term:bonus__payload": "0.0",
+              "term:effort__m_shoulder": "-0.001",
+              "term:smoothness__j_wrist": "-0.0194",
+              "term:stability__j_base_yaw": "-0.0133"
+            },
+            "combined_diagnosis": "The payload never leaves the table: 40 payload_box_table contacts and zero lift terminations, so the progress term stays near 0.22 and never becomes a lift. Grasp is not established, since the left pad touches 11 times but s_touch_left never fires and j_finger_left sits at its limit 7.1% of steps without closure being rewarded only when the grip site is near the payload. Two of four episodes also end in base_yaw_excursion, so yaw drift is a real failure mode.",
+            "baseline_diagnosis": "All four episodes ended with payload_released and no contact events fired, so the grip is not holding the payload. The right finger sat at its limit in 50% of steps and the left in 25%, which suggests the fingers close without capturing the payload, and the rev-2 safety weight increase did not stop the release. The rev-2 rationale misstated the saturation figures (left 25%, right 50%), and those are corrected below.",
+            "combined_hits": [],
+            "baseline_hits": [],
+            "confirmed_at_this_revision": false
+          }
+        ],
+        "g1_final_passed": true,
+        "sub_outcome": "refutes_if"
+      }
+    },
+    "confirms_if_met": false,
+    "refutes_if_met": true,
+    "outcome": "refutes_if",
+    "outcome_detail": "sub-check(s) ['coverage', 'reward_feedback'] did not hold when the other mechanisms were simultaneously active, even though each was individually confirmed alone in its own increment -- evidence of interference, a valid and publishable negative result per spec.md \u00a77.",
+    "note": "combined-condition recheck of three already-confirmed mechanisms (show_uncovered_entities 2026-12-16, stagnation_feedback 2026-12-18, show_reward_feedback 2026-12-26) run simultaneously for the first time; no gate threshold, tau derivation, diff formula, or rubric criterion edited; no new ScaffoldLoopConfig flag added."
+  }
+}

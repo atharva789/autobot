@@ -1,0 +1,152 @@
+{
+  "scaffold_id": "sc_623a36355e1e",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress_shelf_target",
+      "weight": 1.0,
+      "expression": "0 - abs(site.payload_center.pos.z - site.shelf_target.pos.z)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Dense shaping that penalizes the vertical gap between the payload center site and the shelf_target site, so the reward increases as the payload approaches shelf height."
+    },
+    {
+      "name": "grasp_contact_s_touch_left",
+      "weight": 0.2,
+      "expression": "clamp(sensor.s_touch_left, 0, 1)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "The only tactile sensor is on the left finger, so contact is rewarded there. The right finger has no touch sensor and is not used for contact credit."
+    },
+    {
+      "name": "closure_contact_j_finger_left",
+      "weight": 0.1,
+      "expression": "clamp(joint.j_finger_left.qpos, 0, 0.5) * clamp(sensor.s_touch_left, 0, 1)",
+      "symbols": [
+        "joint.j_finger_left.qpos",
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Closure is rewarded only while the left touch sensor reports contact, which discourages closing the finger on air and encourages a grip on the payload."
+    },
+    {
+      "name": "effort_m_shoulder",
+      "weight": -0.001,
+      "expression": "abs(actuator.m_shoulder.force)",
+      "symbols": [
+        "actuator.m_shoulder.force"
+      ],
+      "rationale": "Small torque penalty on the shoulder, which is one of the two actuators that carries the vertical lift load."
+    },
+    {
+      "name": "effort_m_elbow",
+      "weight": -0.001,
+      "expression": "abs(actuator.m_elbow.force)",
+      "symbols": [
+        "actuator.m_elbow.force"
+      ],
+      "rationale": "Small torque penalty on the elbow, the second lift actuator, to discourage saturating effort and encourage smooth lifting."
+    },
+    {
+      "name": "drift_grip_center",
+      "weight": -0.5,
+      "expression": "abs(site.payload_center.pos.x - site.grip_center.pos.x) + abs(site.payload_center.pos.y - site.grip_center.pos.y)",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y"
+      ],
+      "rationale": "Penalizes horizontal offset between the payload and the grip_center site, which discourages the payload from swinging or slipping out of the hand during the lift."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "drop_payload_center",
+      "predicate": "site.payload_center.pos.z < 0.05",
+      "symbols": [
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    },
+    {
+      "name": "overshoot_shelf_target",
+      "predicate": "site.payload_center.pos.z > site.shelf_target.pos.z + 0.05",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "overshoot_target"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.03
+      ],
+      "advance_when": "lift success rate >= 0.8 over 200 consecutive episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.1
+      ],
+      "advance_when": "lift success rate >= 0.8 over 200 consecutive episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.5
+      ],
+      "advance_when": "lift success rate >= 0.7 over 500 consecutive episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.5
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.05,
+        0.1
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_start_x",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 11,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": null,
+  "motivating_batch_id": null
+}

@@ -1,0 +1,195 @@
+{
+  "scaffold_id": "sc_3dff0e83e2a9",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload_center",
+      "weight": 1.0,
+      "expression": "clamp(site.payload_center.pos.z - 0.1, 0.0, site.shelf_target.pos.z - 0.1)",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Unchanged. Dense lift-progress signal on payload_center z, clamped between the floor offset and shelf height."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 0.5,
+      "expression": "0.0 - abs(site.grip_center.pos.x - site.payload_center.pos.x) - abs(site.grip_center.pos.y - site.payload_center.pos.y) - abs(site.grip_center.pos.z - site.payload_center.pos.z)",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Unchanged. Keeps grip_center coupled to payload_center during the lift."
+    },
+    {
+      "name": "contact__finger_left",
+      "weight": 0.3,
+      "expression": "0.0 - abs(body.finger_left.pos.x - site.payload_center.pos.x) - abs(body.finger_left.pos.y - site.payload_center.pos.y) - abs(body.finger_left.pos.z - site.payload_center.pos.z)",
+      "symbols": [
+        "body.finger_left.pos.x",
+        "body.finger_left.pos.y",
+        "body.finger_left.pos.z",
+        "site.payload_center.pos.x",
+        "site.payload_center.pos.y",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Changed from finger_right. Revision 2 evidence shows contact_events of 2_pad_left: 6 and the only touch sensor (s_touch_left) is on the left, so the shaping now tracks the finger that actually makes contact. The earlier right-pad rationale does not match the current rollout evidence."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.2,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "New term. Rewards sustained left-pad touch, the only contact channel present in the rollout (2_pad_left: 6). Weight is kept small so the lift progress term still dominates and touching without lifting is not rewarded much."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.01,
+      "expression": "0.0 - abs(actuator.m_shoulder.ctrl)",
+      "symbols": [
+        "actuator.m_shoulder.ctrl"
+      ],
+      "rationale": "Unchanged. Shoulder saturation is 0.0 in the evidence, so no change is called for."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": 0.01,
+      "expression": "0.0 - abs(actuator.m_elbow.ctrl)",
+      "symbols": [
+        "actuator.m_elbow.ctrl"
+      ],
+      "rationale": "Unchanged. Elbow saturation is 0.0 in the evidence, so no change is called for."
+    },
+    {
+      "name": "smoothness__j_elbow",
+      "weight": 0.01,
+      "expression": "0.0 - abs(joint.j_elbow.qvel)",
+      "symbols": [
+        "joint.j_elbow.qvel"
+      ],
+      "rationale": "Unchanged. Limits payload swing during lift."
+    },
+    {
+      "name": "stability__j_payload_free",
+      "weight": 0.05,
+      "expression": "0.0 - abs(joint.j_payload_free.qvel)",
+      "symbols": [
+        "joint.j_payload_free.qvel"
+      ],
+      "rationale": "Unchanged. Penalizes free-joint payload motion that could indicate slipping."
+    },
+    {
+      "name": "safety__j_base_yaw",
+      "weight": 0.1,
+      "expression": "0.0 - abs(joint.j_base_yaw.qpos)",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "rationale": "Unchanged. Base yaw saturation is 0.0 in the evidence, so no change is called for."
+    },
+    {
+      "name": "safety__payload",
+      "weight": 0.5,
+      "expression": "0.0 - max(0.15 - body.payload.pos.z, 0.0)",
+      "symbols": [
+        "body.payload.pos.z"
+      ],
+      "rationale": "Unchanged from revision 2. Threshold of 0.15 ramps in while the payload is still above the drop line, giving the policy lead time to correct."
+    },
+    {
+      "name": "bonus__shelf_target",
+      "weight": 2.0,
+      "expression": "clamp(site.payload_center.pos.z - site.shelf_target.pos.z + 0.03, 0.0, 0.03) / 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Unchanged. Terminal bonus ramp near shelf height."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "shelf_reached_payload_center",
+      "predicate": "site.payload_center.pos.z >= site.shelf_target.pos.z - 0.03",
+      "symbols": [
+        "site.payload_center.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "dropped_payload",
+      "predicate": "body.payload.pos.z < 0.05",
+      "symbols": [
+        "body.payload.pos.z"
+      ],
+      "cause_label": "failure_payload_dropped"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 1,
+      "parameter": "payload_initial_z_offset",
+      "range": [
+        0.0,
+        0.1
+      ],
+      "advance_when": "mean bonus__shelf_target >= 0.8 over the last 100 episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_initial_xy_offset",
+      "range": [
+        0.0,
+        0.05
+      ],
+      "advance_when": "success rate shelf_reached_payload_center >= 0.8 over the last 100 episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.2,
+        1.0
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_initial_xy_offset",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_target_height_jitter",
+      "range": [
+        -0.01,
+        0.01
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_a8564a338160",
+  "motivating_batch_id": "rb_65473f218b99"
+}

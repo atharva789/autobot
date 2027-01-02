@@ -1,0 +1,246 @@
+{
+  "run_id": "2026-12-26T14-29-38Z_increment-2026-12-26-recheck_a2fb06",
+  "git_sha": "972ccc861cb239b7e1b25e1711f177f185ec50ce",
+  "trigger": "routine",
+  "status": "completed",
+  "scaffolds": [
+    "sc_c2ec08736ddd",
+    "sc_3d4655e3e791",
+    "sc_876ca60dbbda",
+    "sc_314ce9026820",
+    "sc_23d6b0375f77",
+    "sc_5587804ee7d6",
+    "sc_c0082e72424a",
+    "sc_9bb9a05c807b"
+  ],
+  "batches": [
+    "rb_d3c2d1151618",
+    "rb_6ddedb118212",
+    "rb_dd1023d1e10b",
+    "rb_819c5eff6fa5",
+    "rb_4768e99ed537",
+    "rb_01ec08ddea43"
+  ],
+  "gates": [
+    {
+      "gate": "G1",
+      "scaffold_id": "sc_314ce9026820",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 21,
+        "total": 21,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    }
+  ],
+  "cost": {
+    "usd_total": 0.0,
+    "usd_ceiling": 5.0,
+    "ceiling_hit": false,
+    "calls_by_tier": {
+      "show_reward_feedback_arm": {
+        "cheap": 4,
+        "frontier": 0
+      },
+      "matched_arm": {
+        "cheap": 4,
+        "frontier": 0
+      }
+    },
+    "wall_clock_s": 223.32,
+    "note": "local claude-code/haiku+sonnet substitute provider (routines/registry.md 'Local substitute mode'); this project's own cost accounting reports usd_total=0.0 for this provider."
+  },
+  "replay": {
+    "loop": "scaffold_v1",
+    "task_text": "lift the payload to shelf height",
+    "cheap_model": "claude-code/haiku",
+    "frontier_model": "claude-code/sonnet",
+    "shared_config": {
+      "max_revisions": 3,
+      "episodes_per_batch": 4,
+      "step_budget": 60,
+      "seed": 23
+    },
+    "dev_a_schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b"
+  },
+  "manifest_path": null,
+  "control": {
+    "increment": "specs/012-schema-conditioned-policy-synthesis/increments/2026-12-26-reward-feedback-surfaced.md",
+    "queue_manifest": "experiments/queue/2026-12-26.yaml",
+    "show_reward_feedback_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "status": "completed",
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 0
+      }
+    },
+    "matched_arm": {
+      "scaffolds": 4,
+      "batches": 3,
+      "status": "completed",
+      "calls_by_tier": {
+        "cheap": 4,
+        "frontier": 0
+      }
+    },
+    "per_revision_checks": [
+      {
+        "revision": 1,
+        "mean_reward": -1.164,
+        "mean_reward_breakdown": {
+          "progress__payload": 0.0687,
+          "alignment__grip_center": -0.3162,
+          "contact__s_touch_left": 0.0,
+          "effort__m_shoulder": -0.0289,
+          "smoothness__j_shoulder": -0.8165,
+          "stability__j_base_yaw": -0.0711,
+          "bonus__s_payload_pos": 0.0
+        },
+        "numerals_checked": {
+          "mean_total": "-1.16",
+          "term:progress__payload": "0.07",
+          "term:alignment__grip_center": "-0.32",
+          "term:contact__s_touch_left": "0.00",
+          "term:effort__m_shoulder": "-0.03",
+          "term:smoothness__j_shoulder": "-0.82",
+          "term:stability__j_base_yaw": "-0.07",
+          "term:bonus__s_payload_pos": "0.00"
+        },
+        "shown_diagnosis": "The payload stays on the table (60 payload_box_table contacts), success is 0, and the bonus term is exactly 0.0 because its 0.03 band never activates. The smoothness penalty (-0.8165 per step) dominates the negative total and pushes the policy toward stillness, and the left touch sensor never fires while the right pad makes 10 contacts that no current sensor observes.",
+        "hidden_diagnosis": "All four episodes ended with payload_dropped and contact_events was empty, so the left touch sensor never registered and the grip never formed; right finger saturated at its limit on 25% of steps, suggesting the fingers close without holding the payload. The alignment term clamps its L1 distance penalty to [0, 0.2], so its gradient vanishes once grip_center drifts more than 0.2 from payload_center, leaving no signal against the drop.",
+        "shown_hits": [],
+        "hidden_hits": [],
+        "confirmed_at_this_revision": false
+      },
+      {
+        "revision": 2,
+        "mean_reward": 0.0798,
+        "mean_reward_breakdown": {
+          "progress__payload": 0.1416,
+          "alignment__grip_center": -0.3789,
+          "contact__s_touch_left": 0.0,
+          "effort__m_shoulder": -0.0305,
+          "smoothness__j_shoulder": -0.0819,
+          "stability__j_base_yaw": -0.0704,
+          "bonus__s_payload_pos": 0.5
+        },
+        "numerals_checked": {
+          "mean_total": "0.08",
+          "term:progress__payload": "0.14",
+          "term:alignment__grip_center": "-0.38",
+          "term:contact__s_touch_left": "0.00",
+          "term:effort__m_shoulder": "-0.03",
+          "term:smoothness__j_shoulder": "-0.08",
+          "term:stability__j_base_yaw": "-0.07",
+          "term:bonus__s_payload_pos": "0.50"
+        },
+        "shown_diagnosis": "The payload never leaves the table: payload_box_table contacts dominate (60 events), no episode succeeds or drops, and 3 of 4 time out. The bonus term is a constant 0.5 per step (weight 5.0 times a clamp value of 0.1), so it is the largest positive reward and carries no gradient, because it reads s_payload_pos whose height channel was never verified. The touch-sensor contact term is exactly 0.0, so the left-finger signal is inactive.",
+        "hidden_diagnosis": "All four episodes ended with payload_dropped, the left touch sensor never fired (contact_events empty), and the finger joints sat at their limits for a large share of steps (j_finger_left 0.5, j_finger_right 0.25), so no stable grasp formed before the lift. The right finger has no tactile channel, so nothing in the current scaffold rewards its placement relative to the payload.",
+        "shown_hits": [],
+        "hidden_hits": [],
+        "confirmed_at_this_revision": false
+      },
+      {
+        "revision": 3,
+        "mean_reward": -0.4949,
+        "mean_reward_breakdown": {
+          "progress__payload": 0.1537,
+          "alignment__grip_center": -0.3678,
+          "contact__s_touch_left": 0.0,
+          "effort__m_shoulder": -0.0297,
+          "smoothness__j_shoulder": -0.0993,
+          "stability__j_base_yaw": -0.1516,
+          "bonus__payload": 0.0
+        },
+        "numerals_checked": {
+          "mean_total": "-0.49",
+          "term:progress__payload": "0.15",
+          "term:alignment__grip_center": "-0.37",
+          "term:contact__s_touch_left": "0.00",
+          "term:effort__m_shoulder": "-0.03",
+          "term:smoothness__j_shoulder": "-0.10",
+          "term:stability__j_base_yaw": "-0.15",
+          "term:bonus__payload": "0.00"
+        },
+        "shown_diagnosis": "The payload is not being lifted: 40 payload-to-table contacts, zero success and zero drops, and a bonus mean of 0.0 mean it never gets within 0.15 m of shelf height. Two of four episodes ended on the base-yaw cutoff and two timed out, while progress__payload averaged positive, so some lift signal exists. Two evidence conflicts are flagged but not acted on: the histogram shows 2 yaw-limit episodes, not the 1 cited in the old rationale, and the 11 contacts on 2_pad_left contradict the claim that contacts are on the right pad.",
+        "hidden_diagnosis": "Both finger joints hit their limits (j_finger_right in 50% of steps, j_finger_left in 25%) while contact_events stayed empty and s_touch_left never fired, so the grasp never formed and all 4 episodes ended in payload_dropped when grip_center separated from payload_center by more than 0.15. No current reward term penalizes that grip-to-payload separation or the fast finger slam to the stop, so the scaffold gives no gradient against the drop.",
+        "shown_hits": [
+          "term:progress__payload"
+        ],
+        "hidden_hits": [
+          "term:progress__payload"
+        ],
+        "confirmed_at_this_revision": false
+      }
+    ],
+    "captured_diagnoses": {
+      "show_reward_feedback_arm": [
+        {
+          "next_revision": 1,
+          "diagnosis": "The payload stays on the table (60 payload_box_table contacts), success is 0, and the bonus term is exactly 0.0 because its 0.03 band never activates. The smoothness penalty (-0.8165 per step) dominates the negative total and pushes the policy toward stillness, and the left touch sensor never fires while the right pad makes 10 contacts that no current sensor observes."
+        },
+        {
+          "next_revision": 2,
+          "diagnosis": "The payload never leaves the table: payload_box_table contacts dominate (60 events), no episode succeeds or drops, and 3 of 4 time out. The bonus term is a constant 0.5 per step (weight 5.0 times a clamp value of 0.1), so it is the largest positive reward and carries no gradient, because it reads s_payload_pos whose height channel was never verified. The touch-sensor contact term is exactly 0.0, so the left-finger signal is inactive."
+        },
+        {
+          "next_revision": 3,
+          "diagnosis": "The payload is not being lifted: 40 payload-to-table contacts, zero success and zero drops, and a bonus mean of 0.0 mean it never gets within 0.15 m of shelf height. Two of four episodes ended on the base-yaw cutoff and two timed out, while progress__payload averaged positive, so some lift signal exists. Two evidence conflicts are flagged but not acted on: the histogram shows 2 yaw-limit episodes, not the 1 cited in the old rationale, and the 11 contacts on 2_pad_left contradict the claim that contacts are on the right pad."
+        }
+      ],
+      "matched_arm": [
+        {
+          "next_revision": 1,
+          "diagnosis": "All four episodes ended with payload_dropped and contact_events was empty, so the left touch sensor never registered and the grip never formed; right finger saturated at its limit on 25% of steps, suggesting the fingers close without holding the payload. The alignment term clamps its L1 distance penalty to [0, 0.2], so its gradient vanishes once grip_center drifts more than 0.2 from payload_center, leaving no signal against the drop."
+        },
+        {
+          "next_revision": 2,
+          "diagnosis": "All four episodes ended with payload_dropped, the left touch sensor never fired (contact_events empty), and the finger joints sat at their limits for a large share of steps (j_finger_left 0.5, j_finger_right 0.25), so no stable grasp formed before the lift. The right finger has no tactile channel, so nothing in the current scaffold rewards its placement relative to the payload."
+        },
+        {
+          "next_revision": 3,
+          "diagnosis": "Both finger joints hit their limits (j_finger_right in 50% of steps, j_finger_left in 25%) while contact_events stayed empty and s_touch_left never fired, so the grasp never formed and all 4 episodes ended in payload_dropped when grip_center separated from payload_center by more than 0.15. No current reward term penalizes that grip-to-payload separation or the fast finger slam to the stop, so the scaffold gives no gradient against the drop."
+        }
+      ]
+    },
+    "g1_on_final_show_reward_feedback_scaffold": {
+      "gate": "G1",
+      "scaffold_id": "sc_314ce9026820",
+      "passed": true,
+      "score": 1.0,
+      "threshold": 0.8,
+      "detail": {
+        "resolved": 21,
+        "total": 21,
+        "unresolved": [],
+        "termination_unresolved": [],
+        "entity_counts": {
+          "joint": 7,
+          "body": 8,
+          "site": 3,
+          "actuator": 6,
+          "sensor": 3
+        }
+      },
+      "rubric_version": "v1"
+    },
+    "confirms_if_met": false,
+    "refutes_if_met": true,
+    "outcome": "refutes_if",
+    "outcome_detail": "no revision's True-arm diagnosis contained a numeral matching that revision's own reward evidence that the False arm's corresponding diagnosis did not (per_revision_checks=[{'revision': 1, 'mean_reward': -1.164, 'mean_reward_breakdown': {'progress__payload': 0.0687, 'alignment__grip_center': -0.3162, 'contact__s_touch_left': 0.0, 'effort__m_shoulder': -0.0289, 'smoothness__j_shoulder': -0.8165, 'stability__j_base_yaw': -0.0711, 'bonus__s_payload_pos': 0.0}, 'numerals_checked': {'mean_total': '-1.16', 'term:progress__payload': '0.07', 'term:alignment__grip_center': '-0.32', 'term:contact__s_touch_left': '0.00', 'term:effort__m_shoulder': '-0.03', 'term:smoothness__j_shoulder': '-0.82', 'term:stability__j_base_yaw': '-0.07', 'term:bonus__s_payload_pos': '0.00'}, 'shown_diagnosis': 'The payload stays on the table (60 payload_box_table contacts), success is 0, and the bonus term is exactly 0.0 because its 0.03 band never activates. The smoothness penalty (-0.8165 per step) dominates the negative total and pushes the policy toward stillness, and the left touch sensor never fires while the right pad makes 10 contacts that no current sensor observes.', 'hidden_diagnosis': 'All four episodes ended with payload_dropped and contact_events was empty, so the left touch sensor never registered and the grip never formed; right finger saturated at its limit on 25% of steps, suggesting the fingers close without holding the payload. The alignment term clamps its L1 distance penalty to [0, 0.2], so its gradient vanishes once grip_center drifts more than 0.2 from payload_center, leaving no signal against the drop.', 'shown_hits': [], 'hidden_hits': [], 'confirmed_at_this_revision': False}, {'revision': 2, 'mean_reward': 0.0798, 'mean_reward_breakdown': {'progress__payload': 0.1416, 'alignment__grip_center': -0.3789, 'contact__s_touch_left': 0.0, 'effort__m_shoulder': -0.0305, 'smoothness__j_shoulder': -0.0819, 'stability__j_base_yaw': -0.0704, 'bonus__s_payload_pos': 0.5}, 'numerals_checked': {'mean_total': '0.08', 'term:progress__payload': '0.14', 'term:alignment__grip_center': '-0.38', 'term:contact__s_touch_left': '0.00', 'term:effort__m_shoulder': '-0.03', 'term:smoothness__j_shoulder': '-0.08', 'term:stability__j_base_yaw': '-0.07', 'term:bonus__s_payload_pos': '0.50'}, 'shown_diagnosis': 'The payload never leaves the table: payload_box_table contacts dominate (60 events), no episode succeeds or drops, and 3 of 4 time out. The bonus term is a constant 0.5 per step (weight 5.0 times a clamp value of 0.1), so it is the largest positive reward and carries no gradient, because it reads s_payload_pos whose height channel was never verified. The touch-sensor contact term is exactly 0.0, so the left-finger signal is inactive.', 'hidden_diagnosis': 'All four episodes ended with payload_dropped, the left touch sensor never fired (contact_events empty), and the finger joints sat at their limits for a large share of steps (j_finger_left 0.5, j_finger_right 0.25), so no stable grasp formed before the lift. The right finger has no tactile channel, so nothing in the current scaffold rewards its placement relative to the payload.', 'shown_hits': [], 'hidden_hits': [], 'confirmed_at_this_revision': False}, {'revision': 3, 'mean_reward': -0.4949, 'mean_reward_breakdown': {'progress__payload': 0.1537, 'alignment__grip_center': -0.3678, 'contact__s_touch_left': 0.0, 'effort__m_shoulder': -0.0297, 'smoothness__j_shoulder': -0.0993, 'stability__j_base_yaw': -0.1516, 'bonus__payload': 0.0}, 'numerals_checked': {'mean_total': '-0.49', 'term:progress__payload': '0.15', 'term:alignment__grip_center': '-0.37', 'term:contact__s_touch_left': '0.00', 'term:effort__m_shoulder': '-0.03', 'term:smoothness__j_shoulder': '-0.10', 'term:stability__j_base_yaw': '-0.15', 'term:bonus__payload': '0.00'}, 'shown_diagnosis': 'The payload is not being lifted: 40 payload-to-table contacts, zero success and zero drops, and a bonus mean of 0.0 mean it never gets within 0.15 m of shelf height. Two of four episodes ended on the base-yaw cutoff and two timed out, while progress__payload averaged positive, so some lift signal exists. Two evidence conflicts are flagged but not acted on: the histogram shows 2 yaw-limit episodes, not the 1 cited in the old rationale, and the 11 contacts on 2_pad_left contradict the claim that contacts are on the right pad.', 'hidden_diagnosis': 'Both finger joints hit their limits (j_finger_right in 50% of steps, j_finger_left in 25%) while contact_events stayed empty and s_touch_left never fired, so the grasp never formed and all 4 episodes ended in payload_dropped when grip_center separated from payload_center by more than 0.15. No current reward term penalizes that grip-to-payload separation or the fast finger slam to the stop, so the scaffold gives no gradient against the drop.', 'shown_hits': ['term:progress__payload'], 'hidden_hits': ['term:progress__payload'], 'confirmed_at_this_revision': False}]). A valid, publishable negative result -- per the increment's own \u00a74/\u00a75, this would mean the model's free-text diagnosis does not demonstrably cite the newly-surfaced reward numbers even when they are shown to it, at least not in a way this numeral-matching check can detect; it does not mean the number did not influence the edit in some way this check cannot see (\u00a75's own honest caveat).",
+    "note": "single-dimension recheck of ScaffoldLoopConfig.show_reward_feedback only (every other flag at its default on both arms); no gate threshold, tau derivation, diff formula, or rubric criterion edited."
+  }
+}

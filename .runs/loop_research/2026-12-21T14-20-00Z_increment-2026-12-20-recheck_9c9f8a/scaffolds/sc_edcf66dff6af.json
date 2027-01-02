@@ -1,0 +1,183 @@
+{
+  "scaffold_id": "sc_edcf66dff6af",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__payload",
+      "weight": 2.0,
+      "expression": "clamp(body.payload.pos.z, 0.0, site.shelf_target.pos.z)",
+      "symbols": [
+        "body.payload.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Rewards payload height rising toward the shelf height, clamped so the reward saturates at the target and does not encourage overshooting."
+    },
+    {
+      "name": "alignment__payload_center",
+      "weight": 0.5,
+      "expression": "0.0 - ((site.payload_center.pos.x - site.shelf_target.pos.x) * (site.payload_center.pos.x - site.shelf_target.pos.x) + (site.payload_center.pos.y - site.shelf_target.pos.y) * (site.payload_center.pos.y - site.shelf_target.pos.y))",
+      "symbols": [
+        "site.payload_center.pos.x",
+        "site.shelf_target.pos.x",
+        "site.payload_center.pos.y",
+        "site.shelf_target.pos.y"
+      ],
+      "rationale": "Penalizes squared horizontal distance between the payload center and the shelf target so the lift stays over the shelf. Squared distance avoids the sqrt function, which is not permitted."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.1,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Gives a small bonus for left-finger contact with the payload, encouraging a grasp before lifting. The value is clamped to the 0 to 1 range."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": 0.01,
+      "expression": "0.0 - (abs(actuator.m_elbow.force) + abs(actuator.m_base_yaw.force) + abs(actuator.m_finger_left.force) + abs(actuator.m_finger_right.force) + abs(actuator.m_shoulder.force) + abs(actuator.m_wrist.force))",
+      "symbols": [
+        "actuator.m_elbow.force",
+        "actuator.m_base_yaw.force",
+        "actuator.m_finger_left.force",
+        "actuator.m_finger_right.force",
+        "actuator.m_shoulder.force",
+        "actuator.m_wrist.force"
+      ],
+      "rationale": "Penalizes total absolute actuator force across all six actuators to discourage saturated or wasteful torque. It is kept small so it does not dominate progress."
+    },
+    {
+      "name": "stability__j_payload_free",
+      "weight": 0.05,
+      "expression": "0.0 - abs(joint.j_payload_free.qvel)",
+      "symbols": [
+        "joint.j_payload_free.qvel"
+      ],
+      "rationale": "Penalizes payload joint velocity so the payload is carried steadily and does not swing or slide off the grasp."
+    },
+    {
+      "name": "smoothness__j_elbow",
+      "weight": 0.02,
+      "expression": "0.0 - abs(joint.j_elbow.qvel)",
+      "symbols": [
+        "joint.j_elbow.qvel"
+      ],
+      "rationale": "Penalizes elbow joint speed to discourage jerky lifting motions. The elbow is the main lift joint in this scaffold."
+    },
+    {
+      "name": "safety__j_wrist",
+      "weight": 1.0,
+      "expression": "0.0 - max(0.0, abs(joint.j_wrist.qpos) - 1.2)",
+      "symbols": [
+        "joint.j_wrist.qpos"
+      ],
+      "rationale": "Soft penalty applied once wrist deflection passes 1.2 rad. The 1.2 rad value is an assumed soft limit that must be checked against the wrist range in the URDF before use."
+    },
+    {
+      "name": "bonus__shelf_target",
+      "weight": 10.0,
+      "expression": "max(0.0, 1.0 - abs(site.shelf_target.pos.z - body.payload.pos.z) / 0.03)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "rationale": "Large bonus that reaches 1.0 when payload height matches the shelf target height and falls to 0 at 3 cm error. This is the main success signal."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "abs(site.shelf_target.pos.z - body.payload.pos.z) < 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "cause_label": "success_at_shelf_height"
+    },
+    {
+      "name": "dropped_payload",
+      "predicate": "body.payload.pos.z < 0.01",
+      "symbols": [
+        "body.payload.pos.z"
+      ],
+      "cause_label": "payload_dropped_to_floor"
+    },
+    {
+      "name": "wrist_limit_j_wrist",
+      "predicate": "abs(joint.j_wrist.qpos) > 1.5",
+      "symbols": [
+        "joint.j_wrist.qpos"
+      ],
+      "cause_label": "wrist_hard_limit_exceeded"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 1,
+      "parameter": "shelf_target_height_m",
+      "range": [
+        0.35,
+        0.35
+      ],
+      "advance_when": "Success rate at or above 0.8 over the last 200 episodes at this fixed shelf height"
+    },
+    {
+      "stage": 2,
+      "parameter": "shelf_target_height_m",
+      "range": [
+        0.35,
+        0.55
+      ],
+      "advance_when": "Success rate at or above 0.8 over the last 200 episodes across randomly sampled shelf heights in this range"
+    },
+    {
+      "stage": 3,
+      "parameter": "payload_mass_kg",
+      "range": [
+        0.2,
+        1.0
+      ],
+      "advance_when": "Success rate at or above 0.8 over the last 200 episodes with payload mass sampled across the full range"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass_kg",
+      "range": [
+        0.2,
+        1.0
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_start_offset_m",
+      "range": [
+        -0.03,
+        0.03
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_target_height_m",
+      "range": [
+        0.35,
+        0.55
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": null,
+  "motivating_batch_id": null
+}
