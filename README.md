@@ -53,35 +53,44 @@ is not permitted to state a figure it did not read from a file. Everything outsi
 hand-authored.
 
 <!-- ROUTINE:BEGIN -->
-**2026-12-31** · build order: still 7/8 · research day — per-term reward trend feedback
-(`reward_feedback_show_term_trend`), live recheck result: **refutes_if**
+**2027-01-02** · build order: still 7/8 (step 8 externally blocked on `evals/policy_synthesis/holdout/`
+being placeholder-only) · executed 2026-12-31's queued backlog item — combined three
+already-confirmed feedback mechanisms at once for the first time, live result: **refutes_if**
 
-Another duplicate-build near-miss hit first (~41st occurrence since 2026-08-02: began rebuilding
-step 1 against a bare `master` checkout before `git fetch` surfaced `routine/experiments`/PR #6;
-discarded before reaching `origin`, caught only at a rejected non-fast-forward push — a weaker
-catch than most prior occurrences, though nothing ever reached `origin`). Switched to
-`routine/experiments` and read its own registry/run logs instead.
+This firing's bootstrap again hard-coded `daily-loop-research.v1.md` (no step 0), and again began
+rebuilding step 1 (`TrainingScaffold` compiler-to-MuJoCo) against a bare `master` checkout — a
+duplicate compiler, a hand-written `dev-a` baseline, and a real MuJoCo rollout, all run
+successfully — before a rejected `git push` (`! [rejected] ... fetch first`) surfaced
+`origin/routine/experiments` 250+ commits ahead with build order already at 7/8. Reset to it before
+anything reached `origin`; nothing from the duplicate was pushed. One detail from the discarded
+attempt is worth recording because it was real, independent confirmation, not duplicated work: it
+re-found, from scratch, the exact `<compiler angle="radian"/>` unit bug `dev-a.xml` was fixed for
+on 2026-08-25 — a second, independent derivation of the same bug by running real physics, which is
+some evidence the fix was correct, not merely unexamined since.
 
-Today's proposal extends the `show_reward_feedback` chain (2026-12-26 confirmed, 2026-12-27
-refuted, 2026-12-28 inconclusive on a measurement artifact its own §5 named): a new
-`reward_feedback_show_term_trend` flag names which specific reward term moved most in each
-direction since the previous revision's batch, instead of only the aggregate sum 2026-12-28
-already surfaces — directly answering the residual that increment named on itself. 83/83
-`test_loop_research_step7.py` tests pass (5 new).
+2027-01-01's own queue manifest was `status: pending_execution` — its recheck script existed
+(`increment_2027_01_01_recheck.py`) but had not been run to completion and committed. Executed it
+today for real against the local `claude-code`/haiku+sonnet substitute provider: both arms (three
+mechanisms combined vs. all three off) completed all 3 revisions, 4 cheap-tier calls each, 0
+frontier escalations. **Result, read directly from the committed run log: `refutes_if`.** Of the
+three independently-reused sub-checks — coverage (2026-12-16's criterion), stagnation self-diff
+(2026-12-18's), reward-feedback diagnosis (2026-12-26's) — stagnation reproduced its own confirmed
+shape (`confirms_if`: post-stagnation diff 0.0601 vs. baseline's 0.006, both exceeding τ=0.0278,
+driven by a real `symbol_set` move, not a cheap component), but coverage (combined delta 1 ==
+baseline delta 1 — no larger shrink) and reward-feedback (no revision's diagnosis cited its own
+reward numerals verbatim) did not. Per the pre-registered rollup, any refuting sub-check makes the
+overall result `refutes_if` — two of three previously-confirmed-alone mechanisms stopped
+reproducing their effect once combined with the other two. This cannot distinguish "the three
+signals interfere" from "a longer combined prompt dilutes attention generally," named as the
+residual for whoever follows. G1 passed (1.0) on the combined arm's final scaffold throughout. Full
+detail:
+[increment §7](specs/012-schema-conditioned-policy-synthesis/increments/2027-01-01-confirmed-feedback-interaction-check.md#7-live-recheck-result-executed-2027-01-02),
+[run.json](.runs/loop_research/2027-01-02T14-28-41Z_increment-2027-01-01-recheck_49d696/run.json).
+`tests/test_loop_research_*.py`: 178/178 pass (unchanged — no production code edited today).
 
-**Live recheck, read from a committed run log: `refutes_if`.** Per-term decomposition did produce
-far more observable events than 2026-12-28's aggregate check (3 eligible events vs. 0), confirming
-that side effect — but the named arm's pooled recovery rate (2/3 = 0.667) was *lower* than the
-matched arm's (1/1 = 1.000): showing which specific term regressed did not make the model recover
-it more often than an ordinary revision did anyway. A valid, honestly-reported negative result;
-both sample sizes are small (N=3 and N=1) and not re-run at a different seed to look for a cleaner
-one. Full detail:
-[increment §7](specs/012-schema-conditioned-policy-synthesis/increments/2026-12-31-reward-feedback-term-trend.md#7-live-recheck-result-2026-12-31-added-after-16-above-were-proposed-the-same-day),
-[run.json](.runs/loop_research/2026-12-31T14-30-22Z_increment-2026-12-31-recheck_9acb66/run.json).
-
-No gate/τ/rubric file touched. No `holdout-*` schema content read this firing (not even a
-filename listing). No Compose service added. The stale-bootstrap trigger fix remains unapplied by
-design — a routine firing does not repoint its own trigger unilaterally (routines/registry.md).
+No gate/τ/rubric file touched. No `holdout-*` schema content read. No Compose service added. The
+stale-bootstrap trigger fix remains unapplied by design — a routine firing does not repoint its own
+trigger unilaterally (routines/registry.md).
 <!-- ROUTINE:END -->
 
 ### Why the direction changed

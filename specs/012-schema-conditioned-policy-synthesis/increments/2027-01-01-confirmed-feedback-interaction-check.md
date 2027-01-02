@@ -147,7 +147,44 @@ anti-cheat ethic (routines/registry.md, 2026-12-25 entry).
 
 All five dimensions ≥ 3 — queued and executed, not discarded.
 
-## 7. Live recheck result (2027-01-01)
+## 7. Live recheck result (executed 2027-01-02)
 
-See `run.json` for the executed run and exact figures; this section is filled in only with what
-that file records, per this project's one rule.
+Run: [`.runs/loop_research/2027-01-02T14-28-41Z_increment-2027-01-01-recheck_49d696/run.json`](../../../.runs/loop_research/2027-01-02T14-28-41Z_increment-2027-01-01-recheck_49d696/run.json).
+Both arms completed all 3 revisions (combined: 4 cheap-tier calls, 0 frontier; baseline: 4
+cheap-tier calls, 0 frontier — no escalation on either side, ordinary variation).
+
+**(a) Coverage — `refutes_if`.** Combined arm's uncovered-entity count: 12 (rev 0) → 11 (rev 1),
+delta 1. Baseline arm's: 9 → 8, delta 1 — the **same** delta, not a larger one, so
+`combined_delta > 0 and combined_delta != baseline_delta` is false. (`g1_combined_rev1_passed:
+true`, not the deciding factor here.)
+
+**(b) Stagnation self-diff — `confirms_if`.** `consecutive_structural_diffs`: combined
+`[0.1168, 0.0037, 0.0601]`, baseline `[0.0798, 0.0558, 0.006]`. One stagnant position in the
+combined arm (`j=1`, diff `0.0037 < τ=0.0278`): the following diff was `0.0601` (combined) vs.
+`0.006` (baseline) — combined both exceeds τ and exceeds the baseline's value at the same index,
+and the component breakdown driving it was not confined to the two cheap components
+(`term_names: 0.1111`, `symbol_set: 0.0625`, `termination_causes: 0.0`,
+`normalized_weight_distance: 0.0` — `symbol_set` moving is real, not cosmetic).
+
+**(c) Reward-feedback diagnosis — `refutes_if`.** All 3 combined-arm revision diagnoses were read
+directly from the captured replies. None contained any of that revision's own rendered
+`mean_reward`/`mean_reward_breakdown` numerals verbatim (`combined_hits: []` at every revision;
+`confirmed_at_this_revision: false` every time) — the model's free-text diagnoses discussed the
+*substance* of the reward terms (e.g. "the wrist-velocity penalty is the largest negative term
+(mean -0.536, weight 0.01)" at revision 1) without citing the exact decimal figures
+`reward_feedback_line` renders, unlike 2026-12-26's own isolated recheck where exact-numeral
+citation is what the criterion was built to detect. `g1_final_passed: true` on the combined arm's
+final scaffold (no regression).
+
+**Overall: `refutes_if`.** Two of the three sub-checks (coverage, reward-feedback) did not
+reproduce their own individually-confirmed shape once active together with the other two
+mechanisms; the third (stagnation self-diff) did. Per §4's pre-registered rollup, any sub-check
+landing on `refutes_if` makes the overall outcome `refutes_if` — this is a real, honestly-reported
+negative result, not a partial confirmation. It does not mean any of the three mechanisms is
+individually wrong (each still stands on its own increment's own evidence); it means that, in this
+one 3-revision run, two of the three stopped reproducing their own confirmed effect once the
+prompt carried all three signals at once. Per §5's own caveat, this run cannot distinguish "three
+specific signals interfering" from "a longer combined prompt diluting attention generally" as the
+cause — that distinction is the natural next residual, not resolved here. Not rerun at a different
+seed looking for a cleaner pair (this project's anti-cheat ethic, routines/registry.md 2026-12-25
+entry). No gate threshold, τ, diff formula, or rubric criterion touched. No `holdout-*` path read.

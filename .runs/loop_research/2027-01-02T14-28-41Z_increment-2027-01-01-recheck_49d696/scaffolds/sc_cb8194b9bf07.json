@@ -1,0 +1,162 @@
+{
+  "scaffold_id": "sc_cb8194b9bf07",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__shelf_target",
+      "weight": 1.0,
+      "expression": "clamp(body.payload.pos.z / site.shelf_target.pos.z, 0.0, 1.0)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "rationale": "Dense progress signal: payload height as a fraction of shelf height, clamped to [0,1]. Uses the division operator instead of a power or sqrt."
+    },
+    {
+      "name": "alignment__payload_center",
+      "weight": 0.2,
+      "expression": "-abs(site.payload_center.pos.x - site.shelf_target.pos.x) - abs(site.payload_center.pos.y - site.shelf_target.pos.y)",
+      "symbols": [
+        "site.payload_center.pos.x",
+        "site.shelf_target.pos.x",
+        "site.payload_center.pos.y",
+        "site.shelf_target.pos.y"
+      ],
+      "rationale": "Keeps the payload center horizontally over the shelf target so the lift is vertical and does not knock the payload off the shelf edge. Uses L1 distance to avoid sqrt."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.5,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Rewards sustained left-side touch contact with the payload, which is the grasp signal for the lift."
+    },
+    {
+      "name": "bonus__payload",
+      "weight": 5.0,
+      "expression": "clamp((body.payload.pos.z - site.shelf_target.pos.z + 0.03) / 0.03, 0.0, 1.0)",
+      "symbols": [
+        "body.payload.pos.z",
+        "site.shelf_target.pos.z"
+      ],
+      "rationale": "Sparse-like bonus that ramps from 0 at 3 cm below shelf height to 1 at shelf height, giving a strong incentive to reach and hold the target."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.001,
+      "expression": "-abs(actuator.m_shoulder.force) - abs(actuator.m_elbow.force)",
+      "symbols": [
+        "actuator.m_shoulder.force",
+        "actuator.m_elbow.force"
+      ],
+      "rationale": "Penalizes lifting torque from the shoulder and elbow actuators, which are the primary lift actuators, to discourage saturated or wasteful effort."
+    },
+    {
+      "name": "smoothness__j_wrist",
+      "weight": 0.01,
+      "expression": "-abs(joint.j_wrist.qvel)",
+      "symbols": [
+        "joint.j_wrist.qvel"
+      ],
+      "rationale": "Penalizes wrist joint velocity to suppress jerky motion that could cause the payload to slip during the lift."
+    },
+    {
+      "name": "stability__j_base_yaw",
+      "weight": 0.05,
+      "expression": "-abs(joint.j_base_yaw.qpos)",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "rationale": "Keeps the base yaw near zero so the arm lifts straight toward the shelf instead of rotating the whole platform."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "body.payload.pos.z >= site.shelf_target.pos.z",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "body.payload.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "drop_payload",
+      "predicate": "body.payload.pos.z < 0.02",
+      "symbols": [
+        "body.payload.pos.z"
+      ],
+      "cause_label": "payload_dropped"
+    },
+    {
+      "name": "excess_yaw_j_base_yaw",
+      "predicate": "abs(joint.j_base_yaw.qpos) > 0.785",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "cause_label": "base_yaw_excursion"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.0
+      ],
+      "advance_when": "Success rate >= 0.8 over 200 consecutive episodes at this stage"
+    },
+    {
+      "stage": 1,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.05
+      ],
+      "advance_when": "Success rate >= 0.8 over 200 consecutive episodes at this stage"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.3
+      ],
+      "advance_when": "Success rate >= 0.8 over 200 consecutive episodes at this stage"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "payload_mass",
+      "range": [
+        0.05,
+        0.5
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        -0.02,
+        0.05
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": null,
+  "motivating_batch_id": null
+}

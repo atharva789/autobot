@@ -42,4 +42,13 @@ refutes_if: >
   At least one sub-check whose precondition is met reaches refutes_if -- evidence the other
   mechanisms interfere with a signal confirmed to help alone.
 cost_estimate_usd: 0.0
-status: pending_execution
+status: executed
+executed: 2027-01-02
+run: .runs/loop_research/2027-01-02T14-28-41Z_increment-2027-01-01-recheck_49d696/run.json
+outcome: refutes_if
+outcome_note: >
+  Sub-checks: coverage refutes_if (combined delta 1 == baseline delta 1, not larger),
+  stagnation confirms_if (combined post-stagnation diff 0.0601 > baseline's 0.006, both > tau,
+  symbol_set component moved), reward_feedback refutes_if (no revision's diagnosis cited its own
+  rendered reward numerals verbatim). Overall refutes_if per the pre-registered rollup (any
+  sub-check refuting makes the whole refute). See the increment's §7 for full detail.

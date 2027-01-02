@@ -1,0 +1,242 @@
+{
+  "scaffold_id": "sc_31017d675e99",
+  "schema_id": "dev-a",
+  "schema_digest": "sha256:09e37fbb2d42996ff28b16bee9300c41a046d56e39137944f4516b1907d4081b",
+  "task_text": "lift the payload to shelf height",
+  "reward_terms": [
+    {
+      "name": "progress__shelf_target",
+      "weight": 1.0,
+      "expression": "0.0 - abs(site.payload_center.pos.z - site.shelf_target.pos.z)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Dense height-error shaping: the payload_center site's z must approach the shelf_target site's z, the task's defining quantity."
+    },
+    {
+      "name": "alignment__grip_center",
+      "weight": 0.3,
+      "expression": "0.0 - abs(site.grip_center.pos.x - site.payload_center.pos.x) - abs(site.grip_center.pos.y - site.payload_center.pos.y) - abs(site.grip_center.pos.z - site.payload_center.pos.z)",
+      "symbols": [
+        "site.grip_center.pos.x",
+        "site.payload_center.pos.x",
+        "site.grip_center.pos.y",
+        "site.payload_center.pos.y",
+        "site.grip_center.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Keeps the grip site on the payload centre (L1 distance, avoiding sqrt), so the payload is carried rather than pushed."
+    },
+    {
+      "name": "bonus__shelf_target",
+      "weight": 2.0,
+      "expression": "clamp(1.0 - abs(site.payload_center.pos.z - site.shelf_target.pos.z) / 0.03, 0.0, 1.0)",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "rationale": "Sparse-ish bonus that saturates within a 3 cm height tolerance, rewarding holding the payload at shelf height."
+    },
+    {
+      "name": "contact__s_touch_left",
+      "weight": 0.2,
+      "expression": "clamp(sensor.s_touch_left, 0.0, 1.0)",
+      "symbols": [
+        "sensor.s_touch_left"
+      ],
+      "rationale": "Rewards left-finger contact with the payload. Unchanged: rollout contact_events was empty, so this term is currently inert and needs a geometry or sensor review outside this revision to become active."
+    },
+    {
+      "name": "safety__payload",
+      "weight": 1.0,
+      "expression": "0.0 - max(0.0, abs(body.payload.pos.x - site.grip_center.pos.x) + abs(body.payload.pos.y - site.grip_center.pos.y) + abs(body.payload.pos.z - site.grip_center.pos.z) - 0.05)",
+      "symbols": [
+        "body.payload.pos.x",
+        "site.grip_center.pos.x",
+        "body.payload.pos.y",
+        "site.grip_center.pos.y",
+        "body.payload.pos.z",
+        "site.grip_center.pos.z"
+      ],
+      "rationale": "New term. Penalises L1 payload-to-grip separation beyond 5 cm so the policy is pushed to keep the payload held before the released_payload termination fires in every episode."
+    },
+    {
+      "name": "effort__m_shoulder",
+      "weight": 0.001,
+      "expression": "0.0 - abs(actuator.m_shoulder.force)",
+      "symbols": [
+        "actuator.m_shoulder.force"
+      ],
+      "rationale": "Penalises shoulder actuator effort so lifting uses smooth, low-torque motion."
+    },
+    {
+      "name": "effort__m_elbow",
+      "weight": 0.001,
+      "expression": "0.0 - abs(actuator.m_elbow.force)",
+      "symbols": [
+        "actuator.m_elbow.force"
+      ],
+      "rationale": "Penalises elbow actuator effort, the main lifting load for the arm."
+    },
+    {
+      "name": "effort__m_finger_left",
+      "weight": 0.001,
+      "expression": "0.0 - abs(actuator.m_finger_left.force)",
+      "symbols": [
+        "actuator.m_finger_left.force"
+      ],
+      "rationale": "Limits left-finger grip force so the payload is not crushed or slipped."
+    },
+    {
+      "name": "effort__m_finger_right",
+      "weight": 0.001,
+      "expression": "0.0 - abs(actuator.m_finger_right.force)",
+      "symbols": [
+        "actuator.m_finger_right.force"
+      ],
+      "rationale": "Limits right-finger grip force, matching the left finger for symmetric grasping."
+    },
+    {
+      "name": "stability__j_finger_right",
+      "weight": 0.01,
+      "expression": "0.0 - abs(joint.j_finger_right.qvel)",
+      "symbols": [
+        "joint.j_finger_right.qvel"
+      ],
+      "rationale": "New term. The right finger hit its limit in 25% of steps, so this penalises fast closing or slamming to the stop to encourage a gentler, held grasp."
+    },
+    {
+      "name": "smoothness__j_wrist",
+      "weight": 0.01,
+      "expression": "0.0 - abs(joint.j_wrist.qvel)",
+      "symbols": [
+        "joint.j_wrist.qvel"
+      ],
+      "rationale": "Penalises wrist joint velocity to discourage jerky motion that can shake the payload loose."
+    },
+    {
+      "name": "stability__j_base_yaw",
+      "weight": 0.05,
+      "expression": "0.0 - abs(joint.j_base_yaw.qvel)",
+      "symbols": [
+        "joint.j_base_yaw.qvel"
+      ],
+      "rationale": "Penalises base yaw rotation so the robot lifts in place instead of swinging the payload."
+    }
+  ],
+  "terminations": [
+    {
+      "name": "success_shelf_target",
+      "predicate": "abs(site.payload_center.pos.z - site.shelf_target.pos.z) < 0.03",
+      "symbols": [
+        "site.shelf_target.pos.z",
+        "site.payload_center.pos.z"
+      ],
+      "cause_label": "success"
+    },
+    {
+      "name": "released_payload",
+      "predicate": "abs(body.payload.pos.x - site.grip_center.pos.x) + abs(body.payload.pos.y - site.grip_center.pos.y) + abs(body.payload.pos.z - site.grip_center.pos.z) > 0.15",
+      "symbols": [
+        "body.payload.pos.x",
+        "site.grip_center.pos.x",
+        "body.payload.pos.y",
+        "site.grip_center.pos.y",
+        "body.payload.pos.z",
+        "site.grip_center.pos.z"
+      ],
+      "cause_label": "payload_released"
+    },
+    {
+      "name": "yaw_limit_j_base_yaw",
+      "predicate": "abs(joint.j_base_yaw.qpos) > 1.0",
+      "symbols": [
+        "joint.j_base_yaw.qpos"
+      ],
+      "cause_label": "joint_limit"
+    }
+  ],
+  "curriculum": [
+    {
+      "stage": 0,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.05
+      ],
+      "advance_when": "success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 1,
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.1
+      ],
+      "advance_when": "success rate >= 0.8 over the last 200 episodes"
+    },
+    {
+      "stage": 2,
+      "parameter": "payload_mass_kg",
+      "range": [
+        0.05,
+        0.3
+      ],
+      "advance_when": "success rate >= 0.7 over the last 500 episodes"
+    }
+  ],
+  "randomization": [
+    {
+      "parameter": "shelf_height_offset",
+      "range": [
+        0.0,
+        0.15
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_mass_kg",
+      "range": [
+        0.05,
+        0.3
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_friction",
+      "range": [
+        0.5,
+        1.2
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "payload_spawn_offset_xy",
+      "range": [
+        -0.02,
+        0.02
+      ],
+      "distribution": "uniform"
+    },
+    {
+      "parameter": "actuator_gain_scale",
+      "range": [
+        0.9,
+        1.1
+      ],
+      "distribution": "uniform"
+    }
+  ],
+  "provenance": {
+    "prompt_version": "v1",
+    "model_id": "claude-code/haiku",
+    "model_tier": "cheap",
+    "seed": 23,
+    "tokens_in": 0,
+    "tokens_out": 0,
+    "cost_usd": 0.0
+  },
+  "parent_scaffold_id": "sc_565c6d13ef13",
+  "motivating_batch_id": "rb_94d40d0ca1e3"
+}
